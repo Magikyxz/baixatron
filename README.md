@@ -1,0 +1,108 @@
+# Baixatron
+
+Interface gráfica simples (e um pouco retrô) para baixar vídeo e áudio de vários sites, usando
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) por baixo.
+
+Feita em Python + CustomTkinter, sem instalador: roda direto pelo `python` ou como `.exe` único.
+
+![tela do Baixatron](banner.png)
+
+## Recursos
+
+- **Vídeo + áudio**, **só vídeo**, **só áudio** ou **separados** (um arquivo de vídeo e um de áudio)
+- Qualidade até 4K, com formato de vídeo (MP4/H.264, MKV, WEBM) e de áudio (MP3, M4A, WAV)
+- **Trecho**: baixa só um pedaço (ex.: `0:30` até `1:45`)
+- Prévia com título, duração, autor e miniatura antes de baixar
+- Login por **cookies do navegador** (Firefox, Chrome, Edge, Brave, Opera) ou `cookies.txt`
+- **Perfil TLS de navegador** (`curl_cffi`) — necessário em sites que bloqueiam scripts (Reddit, Instagram, X)
+- Planos B automáticos: TikTok (`tikwm`) e X/Twitter (`fxtwitter`) quando o yt-dlp falha
+- Salvar miniatura, abrir a pasta ao terminar, cancelar download
+- Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
+- Música de fundo opcional (Windows)
+
+## Requisitos
+
+- Python 3.10+ (testado no 3.14)
+- Windows (a música de fundo e a bandeja usam APIs do Windows; o download em si é multiplataforma)
+- `ffmpeg` no PATH **ou** o pacote `imageio-ffmpeg` (o app resolve sozinho)
+
+## Como rodar
+
+```bash
+pip install -r requirements.txt
+python baixador_youtube.py
+```
+
+## Como gerar o .exe
+
+```bat
+criar_app.bat
+```
+
+Gera `dist\BaixaTrecos3000.exe` (arquivo único). Para a versão em pasta (abre mais rápido):
+
+```bash
+pyinstaller BAIXATRON.spec
+```
+
+> O `banner.png` deve ficar ao lado do `.exe`. Na versão em pasta, não separe o `.exe` do diretório `_internal`.
+
+## Configuração
+
+As preferências ficam em `~/.baixador_youtube.json` (pasta de destino, qualidade, formato, navegador
+de cookies, música). Apague o arquivo para voltar ao padrão.
+
+## Sites suportados
+
+Tudo o que o [yt-dlp suporta](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
+(~1800 sites). Na prática, os mais usados:
+
+| Site | Observação |
+|---|---|
+| YouTube | melhor sem cookies; se falhar, o app tenta de novo sem eles |
+| Reddit | **exige** cookies de um navegador logado + `curl_cffi` |
+| Instagram, X/Twitter, TikTok, Facebook | normalmente exigem login (cookies) |
+| TikTok | tem plano B sem marca d'água (`tikwm`) |
+| X/Twitter | tem plano B para posts públicos (`fxtwitter`) |
+| Vimeo, Dailymotion, Streamable, Imgur, Bluesky, Twitch, Pinterest… | direto pelo yt-dlp |
+
+## Problemas comuns
+
+| Mensagem | O que fazer |
+|---|---|
+| `Account authentication is required` | escolha o navegador onde você está logado, em *Login (cookies do navegador)* |
+| `Your IP address is unable to access the Reddit API` | confirme que `curl_cffi` está instalado e escolha o Firefox |
+| `Requested format is not available` | o site não tem o formato pedido — tente qualidade "Melhor" |
+| `No video formats found` (YouTube) | cookies do navegador atrapalham; o app já repete sem cookies |
+| `Sign in to confirm you're not a bot` | use cookies de um navegador logado |
+
+O yt-dlp muda toda semana: se um site parar de funcionar, atualize com
+`pip install -U "yt-dlp[default]"` (ou rode `criar_app.bat`, que atualiza e reconstrói).
+
+## Diagnóstico rápido
+
+O executável aceita um modo de teste sem abrir a janela:
+
+```bash
+BaixaTrecos3000.exe --teste "https://exemplo.com/video" C:\pasta\de\teste
+```
+
+O relatório sai em `%TEMP%\baixatron_teste.txt`.
+
+## Ideias para o futuro
+
+- [ ] Fila de downloads / colar vários links
+- [ ] Assistir área de transferência e oferecer o download
+- [ ] Legendas e playlists
+- [ ] `pyproject.toml` + testes automatizados das funções puras
+- [ ] Build automático no GitHub Actions a cada tag
+
+## Aviso
+
+Ferramenta para uso pessoal. Baixe apenas conteúdo que você tenha direito de baixar e respeite
+os termos de uso de cada site e os direitos autorais. Os autores não se responsabilizam pelo uso.
+
+## Licença
+
+MIT — veja [LICENSE](LICENSE). O download é feito pelo yt-dlp (Unlicense), e o app usa
+CustomTkinter, Pillow, imageio-ffmpeg e pystray.

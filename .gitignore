@@ -1,0 +1,32 @@
+# --- builds ---
+build/
+build_*/
+dist/
+dist_*/
+*.rar
+
+# --- python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# --- midias pessoais (NAO publicar) ---
+*.mp3
+*.mp4
+*.wav
+*.m4a
+larp/
+musica.*
+music.*
+
+# --- dados locais ---
+.baixador_youtube.json
+cookies.txt
+cookies-*.txt
+
+# --- sistema ---
+Thumbs.db
+desktop.ini
+.DS_Store

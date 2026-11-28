@@ -1,0 +1,10 @@
+# --- execucao ---
+yt-dlp[default]
+customtkinter
+pillow
+imageio-ffmpeg
+pystray
+curl_cffi        # perfil TLS de navegador (necessario p/ Reddit, Instagram, X)
+
+# --- build do .exe ---
+pyinstaller
