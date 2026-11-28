@@ -20,6 +20,15 @@ Feita em Python + CustomTkinter, sem instalador: roda direto pelo `python` ou co
 - Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
 - Música de fundo opcional (Windows)
 
+## Instalação (usuário final)
+
+1. Baixe **`Baixatron.exe`**.
+2. Dê dois cliques. Acabou — não precisa de Python, ffmpeg nem instalar nada.
+
+O app salva em `Downloads` por padrão e guarda suas preferências em `~/.baixador_youtube.json`.
+Para abrir junto com o Windows, crie um atalho na pasta *Inicialização* com o argumento `--tray`
+(abre direto na bandeja).
+
 ## Requisitos
 
 - Python 3.10+ (testado no 3.14)
@@ -39,13 +48,18 @@ python baixador_youtube.py
 criar_app.bat
 ```
 
-Gera `dist\BaixaTrecos3000.exe` (arquivo único). Para a versão em pasta (abre mais rápido):
+Gera **`dist\Baixatron.exe`** — um arquivo único de ~90 MB que já traz Python, yt-dlp, ffmpeg,
+o banner e a música. É só baixar e abrir: não precisa instalar nada.
+
+O equivalente manual:
 
 ```bash
-pyinstaller BAIXATRON.spec
+pyinstaller Baixatron.spec
 ```
 
-> O `banner.png` deve ficar ao lado do `.exe`. Na versão em pasta, não separe o `.exe` do diretório `_internal`.
+> **Música:** o build embute `music.mp3` (ou `musica.*`) se o arquivo estiver na pasta.
+> Para gerar uma versão **sem** música (recomendado ao publicar uma release, já que a faixa é de
+> terceiros), rode `set BAIXATRON_SEM_MUSICA=1` antes de `criar_app.bat`.
 
 ## Configuração
 
@@ -84,7 +98,7 @@ O yt-dlp muda toda semana: se um site parar de funcionar, atualize com
 O executável aceita um modo de teste sem abrir a janela:
 
 ```bash
-BaixaTrecos3000.exe --teste "https://exemplo.com/video" C:\pasta\de\teste
+Baixatron.exe --teste "https://exemplo.com/video" C:\pasta\de\teste
 ```
 
 O relatório sai em `%TEMP%\baixatron_teste.txt`.

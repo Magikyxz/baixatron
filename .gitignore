@@ -30,3 +30,7 @@ cookies-*.txt
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# versoes antigas mantidas apenas localmente
+baixador_youtube(antigo).py
+Baixador.spec

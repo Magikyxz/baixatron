@@ -147,22 +147,48 @@ def achar_arquivo(nomes):
 
 
 def tempo(txt):
+    """Converte “1:30” / “01:02:03” em segundos. Devolve None se estiver vazio."""
     txt = txt.strip()
     if not txt:
         return None
+    partes = txt.split(":")
+    if len(partes) > 3:
+        raise ValueError(f"Tempo inválido: “{txt}” (use 1:30 ou 01:02:03)")
     try:
-        s = 0.0
-        for p in txt.split(":"):
-            s = s * 60 + float(p)
-        return s
+        nums = [float(p) for p in partes]
     except ValueError:
         raise ValueError(f"Tempo inválido: “{txt}” (use 1:30 ou 01:02:03)")
+    if any(n < 0 for n in nums):
+        raise ValueError(f"Tempo inválido: “{txt}” (o tempo não pode ser negativo)")
+    total = 0.0
+    for n in nums:
+        total = total * 60 + n
+    return total
+
+
+# parâmetros usados só para rastrear compartilhamento (podem sair do link)
+RASTREADORES = {"igsh", "igshid", "mibextid", "si", "s", "t", "ref", "ref_src", "ref_url",
+                "fbclid", "gclid", "yclid", "twclid", "is_from_webapp", "web_id", "share_id",
+                "feature", "_r", "_t", "share", "utm_medium", "utm_campaign"}
+SEM_QUERY = ("tiktok.com", "reddit.com", "redd.it")          # o link funciona sem nada depois do “?”
+COM_RASTREIO = ("instagram.com", "instagr.am", "threads.net", "facebook.com", "fb.watch",
+                "twitter.com", "x.com", "t.co", "pinterest.", "bsky.app", "linkedin.com", "tumblr.com")
 
 
 def limpar_url(u):
-    """Tira rastreadores (?is_from_webapp=1&utm_...) dos links do TikTok e do Reddit."""
-    sites = ("tiktok.com", "reddit.com", "redd.it")
-    return u.split("?")[0] if any(x in u for x in sites) and "?" in u else u
+    """Tira parâmetros de rastreio do link sem quebrar o endereço."""
+    partes = urllib.parse.urlsplit(u)
+    if not partes.query:
+        return u
+    host = partes.netloc.lower()
+    if any(x in host for x in SEM_QUERY):
+        return urllib.parse.urlunsplit((partes.scheme, partes.netloc, partes.path, "", partes.fragment))
+    remover = any(x in host for x in COM_RASTREIO)
+    pares = [(k, v) for k, v in urllib.parse.parse_qsl(partes.query, keep_blank_values=True)
+             if not k.lower().startswith("utm_") and k.lower() not in ("fbclid", "gclid", "yclid")
+             and not (remover and k.lower() in RASTREADORES)]
+    return urllib.parse.urlunsplit((partes.scheme, partes.netloc, partes.path,
+                                    urllib.parse.urlencode(pares), partes.fragment))
 
 
 def limpa(m):
@@ -173,7 +199,7 @@ class App(ctk.CTk):
     def __init__(self, iniciar_oculto=False):
         super().__init__()
         ctk.set_appearance_mode("dark")
-        self.title("BaixaTrecos3000")
+        self.title("Baixatron")
         self.geometry("800x740")
         self.minsize(780, 720)
         self.configure(fg_color=BG)
@@ -184,8 +210,8 @@ class App(ctk.CTk):
         self.fa = ctk.StringVar(value=c.get("fa", FMT_AUDIO[0]))
         self.nav = ctk.StringVar(value=c.get("nav", "nenhum"))
         self.cookies = ctk.StringVar(value=c.get("cookies", ""))
-        self.miniatura = ctk.BooleanVar(value=False)
-        self.abrir = ctk.BooleanVar(value=True)
+        self.miniatura = ctk.BooleanVar(value=c.get("miniatura", False))
+        self.abrir = ctk.BooleanVar(value=c.get("abrir", True))
         self.ocupado = self.cancelar = False
         self.tray, self.oculto, self._avisou = None, False, False
         self.thumb = self.banner = None
@@ -237,7 +263,7 @@ class App(ctk.CTk):
             self.banner = ctk.CTkImage(light_image=im, dark_image=im, size=(w, int(im.height * w / im.width)))
             ctk.CTkLabel(self, text="", image=self.banner, fg_color=BG).grid(row=0, column=0, columnspan=2, pady=(12, 6))
         else:
-            ctk.CTkLabel(self, text="BaixaTrecos3000", text_color="#5ab0ff",
+            ctk.CTkLabel(self, text="Baixatron", text_color="#5ab0ff",
                          font=ctk.CTkFont(size=34, weight="bold", slant="italic")).grid(row=0, column=0, columnspan=2, pady=(12, 6))
 
         L = ctk.CTkFrame(self, fg_color="transparent"); L.grid(row=1, column=0, sticky="nsew", padx=(14, 6))
@@ -350,7 +376,8 @@ class App(ctk.CTk):
                 json.dump({"modo": self.modo, "pasta": self.pasta.get(), "qual": self.qual.get(),
                            "fv": self.fv.get(), "fa": self.fa.get(), "nav": self.nav.get(),
                            "cookies": self.cookies.get(), "musica": self.musica_on,
-                           "vol": round(self.vol, 2), "musica_arq": self.musica_arq}, f)
+                           "vol": round(self.vol, 2), "musica_arq": self.musica_arq,
+                           "miniatura": self.miniatura.get(), "abrir": self.abrir.get()}, f)
         except Exception:
             pass
 
@@ -364,7 +391,7 @@ class App(ctk.CTk):
         if self.oculto and self.tray and (txt.startswith("Tudo pronto") or txt == "Erro."):
             try:
                 self.tray.notify("Download concluído!" if txt != "Erro." else "O download falhou. Abra o app para ver o log.",
-                                 "BaixaTrecos3000")
+                                 "Baixatron")
             except Exception:
                 pass
         def f():
@@ -374,25 +401,30 @@ class App(ctk.CTk):
 
     def _erro(self, e):
         m = limpa(e)
+        painel = "“Login (cookies do navegador)”"
         self._log("✖ " + m)
         if "Sign in" in m or "not a bot" in m:
-            self._log("→ Abra “Avançado” e escolha o navegador (feche-o antes) ou um cookies.txt.")
+            self._log(f"→ Escolha, em {painel}, o navegador onde você está logado (feche-o antes) ou use um cookies.txt.")
         if ("login" in m.lower() or "rate-limit" in m.lower()) and "cookie database" not in m:
-            self._log("→ Instagram, X e TikTok costumam exigir login: em “Avançado”, escolha o navegador onde você está logado.")
+            self._log(f"→ Instagram, X e TikTok costumam exigir login: escolha o navegador em {painel}.")
         if "Unexpected response" in m or "yt-dlp -U" in m or "Unable to extract" in m:
             self._log("→ O site mudou e o yt-dlp está desatualizado: rode o criar_app.bat de novo (ele baixa a versão mais recente).")
         if "DPAPI" in m:
-            self._log("→ Chrome/Edge/Brave criptografam os cookies e o yt-dlp não consegue ler. Use o firefox ou um cookies.txt (em “Avançado”).")
+            self._log(f"→ Chrome/Edge/Brave criptografam os cookies e o yt-dlp não consegue ler. Use o firefox ou um cookies.txt em {painel}.")
         if "reddit" in m.lower() and any(k in m for k in ("authentication", "403", "429", "Blocked", "Too Many")):
-            self._log("→ O Reddit exige login: em “Avançado”, escolha o firefox logado no reddit.com (com ele fechado) ou um cookies.txt.")
+            self._log(f"→ O Reddit exige login: em {painel}, escolha o firefox logado no reddit.com (com ele fechado).")
         if "unable to access the Reddit API" in m:
             self._log("→ O Reddit bloqueou o acesso sem identificação de navegador. Confirme que o curl_cffi está "
-                      "instalado (rode o criar_app.bat) e escolha o firefox em “Avançado”.")
+                      f"instalado (rode o criar_app.bat) e escolha o firefox em {painel}.")
+        if "Requested format is not available" in m or "No video formats found" in m:
+            self._log("→ Esse site não tem o formato pedido. Tente a qualidade “Melhor” ou outro formato de vídeo.")
+        if "Unsupported URL" in m or "is not a valid URL" in m:
+            self._log("→ O yt-dlp não reconhece esse link. Copie o endereço da página do vídeo (a que abre no navegador).")
         if "[generic]" in m and "403" in m:
             self._log("→ O yt-dlp não reconheceu o link e o site bloqueou. Se for do Reddit, abra o link no navegador, "
                       "copie o endereço final (…/comments/…) e cole aqui.")
         if "No video could be found" in m:
-            self._log("→ Pode ser post de conteúdo sensível ou que exige login: em “Avançado”, use o firefox logado no X. "
+            self._log(f"→ Pode ser post de conteúdo sensível ou que exige login: em {painel}, use o firefox logado no X. "
                       "Se o vídeo está num tweet citado ou há vários, use o link do tweet original ou termine com /video/1.")
         if "cookie database" in m:
             self._log("→ Feche o navegador por completo, ou use firefox / cookies.txt.")
@@ -412,12 +444,6 @@ class App(ctk.CTk):
         p = filedialog.askopenfilename(title="cookies.txt", filetypes=[("cookies.txt", "*.txt"), ("Todos", "*.*")])
         if p:
             self.cookies.set(p); self._log("cookies.txt selecionado.")
-
-    def _avancado(self):
-        if self.f_adv.winfo_ismapped():
-            self.f_adv.pack_forget(); self.b_adv.configure(text="▸ Avançado (login / cookies)")
-        else:
-            self.f_adv.pack(fill="x", padx=18, after=self.b_adv); self.b_adv.configure(text="▾ Avançado (login / cookies)")
 
     def _musica_iniciar(self):
         arq = self.musica_arq if self.musica_arq and os.path.exists(self.musica_arq) else \
@@ -480,7 +506,7 @@ class App(ctk.CTk):
             menu = pystray.Menu(
                 pystray.MenuItem("Abrir", lambda *_: self.after(0, self._mostrar), default=True),
                 pystray.MenuItem("Sair", lambda *_: self.after(0, self._sair)))
-            self.tray = pystray.Icon("BaixaTrecos3000", im, "BaixaTrecos3000", menu)
+            self.tray = pystray.Icon("Baixatron", im, "Baixatron", menu)
             threading.Thread(target=self.tray.run, daemon=True).start()
         except Exception:
             self.tray = None
@@ -491,7 +517,7 @@ class App(ctk.CTk):
         self.withdraw(); self.oculto = True
         if not self._avisou:
             self._avisou = True
-            try: self.tray.notify("Continuo rodando na bandeja. Clique no ícone para abrir.", "BaixaTrecos3000")
+            try: self.tray.notify("Continuo rodando na bandeja. Clique no ícone para abrir.", "Baixatron")
             except Exception: pass
 
     def _mostrar(self):
@@ -538,17 +564,26 @@ class App(ctk.CTk):
             threading.Thread(target=self._info, args=(u,), daemon=True).start()
 
     def _resolver(self, u):
-        """Links compartilhados do Reddit (/s/…, /video/…) viram o link completo (/comments/…)."""
+        """Links curtos do Reddit (redd.it, /s/…, /video/…) viram o link completo (/comments/…)."""
         if not re.search(r"reddit\.com/(?:r/[^/]+/s/|s/|video/)|(?<![\w.])redd\.it/", u):
             return u
-        try:
-            final = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}),
-                                           timeout=15).geturl().split("?")[0]
-            if final != u and ("/comments/" in final or "v.redd.it" in final):
-                self._log("Link do Reddit resolvido: " + final)
-                return final
+        alvo = None
+        try:  # usa o mesmo perfil de navegador do download (o Reddit barra o urllib puro)
+            from yt_dlp.networking import Request
+            o = self._base()
+            o.pop("logger", None)
+            with yt_dlp.YoutubeDL(o) as y:
+                alvo = y.urlopen(Request(u)).url
         except Exception:
-            pass
+            try:
+                alvo = urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": UA}),
+                                              timeout=15).geturl()
+            except Exception:
+                return u
+        final = (alvo or "").split("?")[0]
+        if final and final != u.split("?")[0] and ("/comments/" in final or "v.redd.it" in final):
+            self._log("Link do Reddit resolvido: " + final)
+            return final
         return u
 
     def _info(self, u):
@@ -599,12 +634,16 @@ class App(ctk.CTk):
             return rodar({k: v for k, v in o.items() if k not in ("cookiefile", "cookiesfrombrowser")})
 
     def _formatos(self):
+        """(vídeo, áudio, contêiner, arquivo único, vídeo-ou-arquivo). Cada seletor já tem fallback."""
         alt = QUALIDADES[self.qual.get()]
         h = f"[height<={alt}]" if alt else ""
         f = self.fv.get()
-        if f.startswith("MP4"): return f"bv[vcodec^=avc1]{h}/bv{h}", "ba[ext=m4a]/ba", "mp4"
-        if f.startswith("MKV"): return f"bv{h}", "ba", "mkv"
-        return f"bv[ext=webm]{h}/bv{h}", "ba[ext=webm]/ba", "webm"
+        comb = f"b{h}/b"
+        if f.startswith("MP4"):
+            return f"bv[vcodec^=avc1]{h}/bv{h}", "ba[ext=m4a]/ba/b", "mp4", comb, f"bv*{h}/{comb}"
+        if f.startswith("MKV"):
+            return f"bv{h}", "ba/b", "mkv", comb, f"bv*{h}/{comb}"
+        return f"bv[ext=webm]{h}/bv{h}", "ba[ext=webm]/ba/b", "webm", comb, f"bv*{h}/{comb}"
 
     def _iniciar(self):
         if self.ocupado: return
@@ -616,6 +655,8 @@ class App(ctk.CTk):
             ini, fim = tempo(self.t0.get()), tempo(self.t1.get())
         except ValueError as e:
             self._log(str(e)); return
+        if ini is not None and fim is not None and fim <= ini:
+            self._log("O fim do trecho precisa ser depois do início."); return
         os.makedirs(self.pasta.get(), exist_ok=True)
         self._salvar_cfg()
         self.ocupado, self.cancelar = True, False
@@ -624,15 +665,23 @@ class App(ctk.CTk):
         threading.Thread(target=self._baixar, args=(u, ini, fim), daemon=True).start()
 
     def _baixar_url(self, link, destino):
+        """Baixa um arquivo direto. Grava em .part e só renomeia no fim (cancelar não deixa lixo)."""
+        parcial = destino + ".part"
         req = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=30) as r, open(destino, "wb") as f:
-            tot, feito = int(r.headers.get("Content-Length") or 0), 0
-            while True:
-                if self.cancelar: raise Cancelado()
-                b = r.read(65536)
-                if not b: break
-                f.write(b); feito += len(b)
-                if tot: self._status(f"Baixando: {feito * 100 // tot}%", feito * 100 / tot)
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r, open(parcial, "wb") as f:
+                tot, feito = int(r.headers.get("Content-Length") or 0), 0
+                while True:
+                    if self.cancelar: raise Cancelado()
+                    b = r.read(65536)
+                    if not b: break
+                    f.write(b); feito += len(b)
+                    if tot: self._status(f"Baixando: {feito * 100 // tot}%", feito * 100 / tot)
+            os.replace(parcial, destino)
+        except BaseException:
+            try: os.remove(parcial)
+            except OSError: pass
+            raise
 
     def _tikwm(self, u):
         """Plano B do TikTok: serviço de terceiros (tikwm.com), vídeo sem marca d'água."""
@@ -674,7 +723,10 @@ class App(ctk.CTk):
               if self.ff_dir else shutil.which("ffmpeg"))
         if not ff or not os.path.exists(ff):
             self._log("⚠ Sem ffmpeg: não deu para extrair o áudio."); return False
-        saida = os.path.splitext(arq)[0] + ".mp3"
+        base = os.path.splitext(arq)[0]
+        saida, n = base + ".mp3", 1
+        while os.path.exists(saida):  # não sobrescreve um MP3 que já exista
+            n += 1; saida = f"{base} ({n}).mp3"
         r = subprocess.run([ff, "-y", "-i", arq, "-vn", "-codec:a", "libmp3lame", "-q:a", "2", saida],
                            capture_output=True, creationflags=0x08000000 if os.name == "nt" else 0)
         if r.returncode != 0:
@@ -732,22 +784,22 @@ class App(ctk.CTk):
     def _baixar(self, u, ini, fim):
         try:
             u = self._resolver(u)
-            vf, af, cont = self._formatos()
+            vf, af, cont, comb, vso = self._formatos()
             ok, m = self.ff_ok, self.modo
             tarefas = []
             if m == "Vídeo + Áudio":
                 if ok:
-                    tarefas.append(("", {"format": f"({vf})+({af})/b", "merge_output_format": cont}))
+                    tarefas.append(("", {"format": f"({vf})+({af})/{comb}", "merge_output_format": cont}))
                 else:
                     self._log("⚠ ffmpeg indisponível: baixando arquivo único (qualidade limitada).")
-                    tarefas.append(("", {"format": "b[ext=mp4]/b"}))
+                    tarefas.append(("", {"format": comb}))
             if m in ("Só vídeo", "Separados"):
-                tarefas.append((" (sem áudio)" if m == "Só vídeo" else " [video]", {"format": vf + "/bv*"}))
+                tarefas.append((" (sem áudio)" if m == "Só vídeo" else " [video]", {"format": vso}))
             if m in ("Só áudio", "Separados"):
                 codec = {"MP3": "mp3", "M4A (AAC)": "m4a", "WAV": "wav"}.get(self.fa.get())
                 if codec and not ok:
                     self._log("⚠ ffmpeg indisponível: áudio no formato original."); codec = None
-                ex = {"format": "ba/b"}
+                ex = {"format": af}
                 if codec:
                     ex["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": codec, "preferredquality": "320"}]
                 tarefas.append((" [audio]" if m == "Separados" else "", ex))
