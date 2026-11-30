@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fundo"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BAIXATRON"
+            android:textColor="@color/laranja"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:letterSpacing="0.08" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:text="baixar vídeo e áudio de YouTube, Reddit, TikTok e mais"
+            android:textColor="@color/texto_fraco"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Link do vídeo"
+            android:textColor="@color/texto"
+            android:textStyle="bold"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etUrl"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="https://…"
+                android:inputType="textUri"
+                android:maxLines="3"
+                android:textColor="@color/texto"
+                android:textColorHint="@color/texto_fraco"
+                android:textSize="13sp"
+                android:backgroundTint="@color/borda" />
+
+            <Button
+                android:id="@+id/btnColar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Colar"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="O que baixar"
+            android:textColor="@color/texto"
+            android:textStyle="bold"
+            android:textSize="13sp" />
+
+        <RadioGroup
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbVideo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="Vídeo + áudio"
+                android:textColor="@color/texto"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/rbAudio"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:text="Só áudio (MP3)"
+                android:textColor="@color/texto"
+                android:textSize="13sp" />
+        </RadioGroup>
+
+        <Spinner
+            android:id="@+id/spinnerQualidade"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="4dp"
+            android:backgroundTint="@color/borda" />
+
+        <Button
+            android:id="@+id/btnBaixar"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="14dp"
+            android:text="Baixar"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:backgroundTint="@color/laranja"
+            android:textColor="#000000" />
+
+        <ProgressBar
+            android:id="@+id/pbBaixar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:max="100"
+            android:visibility="gone"
+            android:progressTint="@color/laranja" />
+
+        <TextView
+            android:id="@+id/tvStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Iniciando…"
+            android:textColor="@color/texto_fraco"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvLog"
+            android:layout_width="match_parent"
+            android:layout_height="170dp"
+            android:layout_marginTop="10dp"
+            android:background="@color/painel"
+            android:fontFamily="monospace"
+            android:padding="8dp"
+            android:scrollbars="vertical"
+            android:textColor="#D0D0D0"
+            android:textSize="10sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="O arquivo é salvo em Movies/Baixatron (vídeo) ou Music/Baixatron (áudio). Uso pessoal: baixe apenas o que você tem direito."
+            android:textColor="@color/texto_fraco"
+            android:textSize="10sp" />
+    </LinearLayout>
+</ScrollView>

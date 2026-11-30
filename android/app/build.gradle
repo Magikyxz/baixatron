@@ -1,0 +1,75 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// chave de assinatura local (nÃ£o versionada). Gere com:
+//   keytool -genkeypair -keystore baixatron-release.jks -alias baixatron -keyalg RSA -keysize 2048 -validity 10000 -storepass baixatron -keypass baixatron -dname "CN=Baixatron"
+def keystoreFile = rootProject.file("baixatron-release.jks")
+
+android {
+    namespace 'com.magikyxz.baixatron'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.magikyxz.baixatron"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+
+    }
+
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            release {
+                storeFile keystoreFile
+                storePassword "baixatron"
+                keyAlias "baixatron"
+                keyPassword "baixatron"
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystoreFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            // APK de distribuiÃ§Ã£o: sÃ³ as ABIs de celular (x86_64 Ã© sÃ³ para emulador)
+            ndk {
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'com.google.android.material:material:1.12.0'
+
+    // yt-dlp + ffmpeg compilados para Android
+    implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
+    implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
+}

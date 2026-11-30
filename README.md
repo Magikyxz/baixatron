@@ -61,6 +61,39 @@ pyinstaller Baixatron.spec
 > Para gerar uma versão **sem** música (recomendado ao publicar uma release, já que a faixa é de
 > terceiros), rode `set BAIXATRON_SEM_MUSICA=1` antes de `criar_app.bat`.
 
+## Android
+
+Também tem versão Android: um **APK único (97 MB)** com yt-dlp e ffmpeg embutidos —
+sem Termux, sem root, sem Python.
+
+![Baixatron no Android](android/screenshot.png)
+
+**Instalar:** baixe o `Baixatron-1.0.0.apk`, abra no celular e permita "instalar de fontes
+desconhecidas". O app aparece como **Baixatron**.
+
+O que funciona:
+
+- **Vídeo + áudio** (MP4) ou **só áudio** (MP3), com qualidade ajustável
+- Salva em `Movies/Baixatron` / `Music/Baixatron` — aparece na galeria
+- **Recebe link compartilhado**: em qualquer app, Compartilhar → Baixatron
+- Progresso na tela e log do yt-dlp
+
+Limitações da versão Android: não usa cookies de navegador (Reddit e Instagram podem exigir
+login e falhar), sem MKV/WEBM e sem fila de downloads.
+
+**Compilar:**
+
+```bash
+cd android
+keytool -genkeypair -keystore baixatron-release.jks -alias baixatron \
+        -keyalg RSA -keysize 2048 -validity 10000 \
+        -storepass baixatron -keypass baixatron -dname "CN=Baixatron"
+gradle assembleRelease
+# APK em app/build/outputs/apk/release/app-release.apk
+```
+
+Requisitos: JDK 17+ e Android SDK (platform 34, build-tools 34.0.0).
+
 ## Configuração
 
 As preferências ficam em `~/.baixador_youtube.json` (pasta de destino, qualidade, formato, navegador

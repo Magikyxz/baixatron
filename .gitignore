@@ -34,3 +34,10 @@ desktop.ini
 # versoes antigas mantidas apenas localmente
 baixador_youtube(antigo).py
 Baixador.spec
+
+# --- Android ---
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/baixatron-release.jks

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Baixatron" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/laranja</item>
+        <item name="colorPrimaryDark">@color/fundo</item>
+        <item name="colorAccent">@color/laranja</item>
+        <item name="android:windowBackground">@color/fundo</item>
+        <item name="android:textColor">@color/texto</item>
+    </style>
+
+    <!-- diálogo claro: o texto global é branco, então no fundo claro ele sumiria -->
+    <style name="Theme.Baixatron.Dialog" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="colorAccent">@color/laranja</item>
+        <item name="android:textColorPrimary">#1A1A1A</item>
+    </style>
+</resources>
