@@ -63,9 +63,11 @@ class MainActivity : AppCompatActivity() {
         pasta = File(getExternalFilesDir(null), "downloads").apply { mkdirs() }
 
         findViewById<Button>(R.id.btnColar).setOnClickListener { colar() }
+        findViewById<Button>(R.id.btnAtualizar).setOnClickListener { atualizarMotor(manual = true) }
+        findViewById<Button>(R.id.btnCopiarLog).setOnClickListener { copiarLog() }
         btnBaixar.setOnClickListener { baixar() }
         btnBaixar.isEnabled = false
-        tvStatus.text = "Preparando o motor (só na primeira vez)…"
+        tvStatus.text = "Preparando o motor (sÃ³ na primeira vez)â€¦"
 
         iniciarMotor()
         tratarIntent(intent)
@@ -78,7 +80,7 @@ class MainActivity : AppCompatActivity() {
             etUrl.setText(texto.trim())
             tvStatus.text = "Link colado. Toque em Baixar."
         } else {
-            Toast.makeText(this, "Nada na área de transferência", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Nada na Ã¡rea de transferÃªncia", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -99,20 +101,67 @@ class MainActivity : AppCompatActivity() {
                 try {
                     FFmpeg.getInstance().init(applicationContext)
                 } catch (_: Throwable) {
-                    // sem ffmpeg: ainda dá para baixar arquivo único
+                    // sem ffmpeg: ainda dÃ¡ para baixar arquivo Ãºnico
                 }
+                val versao = versaoYtdlp()
                 runOnUiThread {
                     motorPronto = true
                     btnBaixar.isEnabled = true
-                    status("Pronto. Cole um link e toque em Baixar.")
+                    status("Pronto (yt-dlp $versao). Cole um link e toque em Baixar.")
+                    log("motor: yt-dlp $versao")
                 }
+                // o yt-dlp que vem no APK envelhece; atualiza sozinho em segundo plano
+                atualizarMotor(manual = false)
             } catch (e: Throwable) {
                 runOnUiThread {
                     status("Falha ao iniciar o motor: ${e.message}")
-                    log("✖ ${e.message}")
+                    log("âœ– ${e.message}")
                 }
             }
         }.start()
+    }
+
+    private fun versaoYtdlp(): String = try {
+        YoutubeDL.getInstance().versionName(applicationContext) ?: "embutido"
+    } catch (e: Throwable) {
+        "embutido"
+    }
+
+    /** Baixa a versÃ£o mais nova do yt-dlp (o app vem com uma cÃ³pia embutida, que envelhece). */
+    private fun atualizarMotor(manual: Boolean) {
+        if (rodando) {
+            if (manual) Toast.makeText(this, "Termine o download atual primeiro", Toast.LENGTH_SHORT).show()
+            return
+        }
+        Thread {
+            try {
+                if (manual) runOnUiThread { status("Atualizando o motor (yt-dlp)â€¦") }
+                val antes = versaoYtdlp()
+                YoutubeDL.getInstance().updateYoutubeDL(applicationContext)
+                val depois = versaoYtdlp()
+                runOnUiThread {
+                    if (depois != antes) {
+                        status("Motor atualizado: yt-dlp $antes â†’ $depois")
+                        log("motor atualizado: $antes â†’ $depois")
+                    } else if (manual) {
+                        status("Motor jÃ¡ estÃ¡ na Ãºltima versÃ£o (yt-dlp $depois).")
+                    }
+                }
+            } catch (e: Throwable) {
+                runOnUiThread {
+                    log("âš  nÃ£o consegui atualizar o yt-dlp: ${e.message}")
+                    if (manual) status("Falha ao atualizar (sem internet?). Continuo com a versÃ£o embutida.")
+                }
+            }
+        }.start()
+    }
+
+    private fun copiarLog() {
+        val conteudo = "Baixatron ${BuildConfig.VERSION_NAME} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+            "yt-dlp ${versaoYtdlp()}\n---\n" + tvLog.text.toString()
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("log", conteudo))
+        Toast.makeText(this, "Log copiado â€” cole no chat/issue", Toast.LENGTH_SHORT).show()
     }
 
     private fun opcoesDeFormato(req: YoutubeDLRequest) {
@@ -159,7 +208,7 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         if (progresso >= 0f) {
                             pb.progress = progresso.toInt()
-                            status("Baixando… ${progresso.toInt()}%")
+                            status("Baixandoâ€¦ ${progresso.toInt()}%")
                         } else if (linha.isNotBlank()) {
                             log(linha.trim())
                         }
@@ -172,15 +221,16 @@ class MainActivity : AppCompatActivity() {
                     if (novos.isEmpty()) {
                         status("Nada foi salvo.")
                     } else {
-                        status("Concluído ✔  (${novos.size} arquivo)")
-                        novos.forEach { log("✔ ${it.name}") }
+                        status("ConcluÃ­do âœ”  (${novos.size} arquivo)")
+                        novos.forEach { log("âœ” ${it.name}") }
                     }
                     if (uris.isNotEmpty()) oferecerAbrir(uris.last())
                 }
             } catch (e: Throwable) {
                 runOnUiThread {
                     status("Erro: ${e.message}")
-                    log("✖ ${e.message}")
+                    log("âœ– ${e.message}")
+                    log("â†’ tente â€œAtualizar motorâ€ e baixar de novo. Se persistir, use â€œCopiar logâ€.")
                 }
             } finally {
                 runOnUiThread {
@@ -192,7 +242,7 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    /** Copia o arquivo para a galeria (Movies/Baixatron ou Music/Baixatron) e devolve o Uri público. */
+    /** Copia o arquivo para a galeria (Movies/Baixatron ou Music/Baixatron) e devolve o Uri pÃºblico. */
     private fun publicarNaGaleria(f: File): Uri? {
         val ext = f.extension.lowercase()
         val audio = ext in listOf("mp3", "m4a", "wav", "opus", "ogg")
@@ -225,14 +275,14 @@ class MainActivity : AppCompatActivity() {
             }
             uri
         } catch (e: Throwable) {
-            log("⚠ não consegui publicar na galeria: ${e.message}")
+            log("âš  nÃ£o consegui publicar na galeria: ${e.message}")
             null
         }
     }
 
     private fun oferecerAbrir(uri: Uri) {
         val dlg = AlertDialog.Builder(this, R.style.Theme_Baixatron_Dialog)
-            .setTitle("Download concluído")
+            .setTitle("Download concluÃ­do")
             .setMessage("Salvo em Movies/Baixatron ou Music/Baixatron.")
             .setPositiveButton("Abrir") { _, _ ->
                 try {
@@ -264,7 +314,7 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Fechar", null)
             .create()
 
-        // o tema escuro do app deixa o texto branco; no diálogo claro isso some
+        // o tema escuro do app deixa o texto branco; no diÃ¡logo claro isso some
         dlg.setOnShowListener {
             val escuro = android.graphics.Color.parseColor("#1A1A1A")
             intArrayOf(

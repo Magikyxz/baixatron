@@ -134,6 +134,38 @@
             android:textColor="@color/texto_fraco"
             android:textSize="12sp" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnAtualizar"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:paddingLeft="0dp"
+                android:text="Atualizar motor"
+                android:textAllCaps="false"
+                android:textColor="@color/laranja"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnCopiarLog"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="18dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:text="Copiar log"
+                android:textAllCaps="false"
+                android:textColor="@color/laranja"
+                android:textSize="11sp" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/tvLog"
             android:layout_width="match_parent"
