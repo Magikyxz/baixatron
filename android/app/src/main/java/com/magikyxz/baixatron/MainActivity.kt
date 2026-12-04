@@ -24,7 +24,11 @@ import androidx.appcompat.app.AppCompatActivity
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import org.json.JSONObject
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 class MainActivity : AppCompatActivity() {
 
@@ -38,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvLog: TextView
 
     private var motorPronto = false
+    private var motorAtualizado = false
     private var rodando = false
     private lateinit var pasta: File
 
@@ -67,11 +72,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCopiarLog).setOnClickListener { copiarLog() }
         btnBaixar.setOnClickListener { baixar() }
         btnBaixar.isEnabled = false
-        tvStatus.text = "Preparando o motor (sÃ³ na primeira vez)â€¦"
+        tvStatus.text = "Preparando o motor (só na primeira vez)…"
 
         iniciarMotor()
         tratarIntent(intent)
     }
+
+    // ---------------- entrada ----------------
 
     private fun colar() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -80,7 +87,7 @@ class MainActivity : AppCompatActivity() {
             etUrl.setText(texto.trim())
             tvStatus.text = "Link colado. Toque em Baixar."
         } else {
-            Toast.makeText(this, "Nada na Ã¡rea de transferÃªncia", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Nada na área de transferência", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -94,6 +101,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------------- motor ----------------
+
     private fun iniciarMotor() {
         Thread {
             try {
@@ -101,7 +110,6 @@ class MainActivity : AppCompatActivity() {
                 try {
                     FFmpeg.getInstance().init(applicationContext)
                 } catch (_: Throwable) {
-                    // sem ffmpeg: ainda dÃ¡ para baixar arquivo Ãºnico
                 }
                 val versao = versaoYtdlp()
                 runOnUiThread {
@@ -110,12 +118,11 @@ class MainActivity : AppCompatActivity() {
                     status("Pronto (yt-dlp $versao). Cole um link e toque em Baixar.")
                     log("motor: yt-dlp $versao")
                 }
-                // o yt-dlp que vem no APK envelhece; atualiza sozinho em segundo plano
                 atualizarMotor(manual = false)
             } catch (e: Throwable) {
                 runOnUiThread {
                     status("Falha ao iniciar o motor: ${e.message}")
-                    log("âœ– ${e.message}")
+                    log("✖ ${e.message}")
                 }
             }
         }.start()
@@ -127,42 +134,40 @@ class MainActivity : AppCompatActivity() {
         "embutido"
     }
 
-    /** Baixa a versÃ£o mais nova do yt-dlp (o app vem com uma cÃ³pia embutida, que envelhece). */
+    /** Baixa a versão mais nova do yt-dlp (a cópia embutida no APK envelhece em semanas). */
     private fun atualizarMotor(manual: Boolean) {
         if (rodando) {
             if (manual) Toast.makeText(this, "Termine o download atual primeiro", Toast.LENGTH_SHORT).show()
             return
         }
         Thread {
-            try {
-                if (manual) runOnUiThread { status("Atualizando o motor (yt-dlp)â€¦") }
-                val antes = versaoYtdlp()
-                YoutubeDL.getInstance().updateYoutubeDL(applicationContext)
-                val depois = versaoYtdlp()
-                runOnUiThread {
-                    if (depois != antes) {
-                        status("Motor atualizado: yt-dlp $antes â†’ $depois")
-                        log("motor atualizado: $antes â†’ $depois")
-                    } else if (manual) {
-                        status("Motor jÃ¡ estÃ¡ na Ãºltima versÃ£o (yt-dlp $depois).")
+            val antes = versaoYtdlp()
+            if (manual) runOnUiThread { status("Atualizando o motor (yt-dlp)…") }
+            val ok = tentarAtualizar()
+            val depois = versaoYtdlp()
+            runOnUiThread {
+                when {
+                    ok && depois != antes -> {
+                        status("Motor atualizado: $antes → $depois")
+                        log("motor atualizado: $antes → $depois")
                     }
-                }
-            } catch (e: Throwable) {
-                runOnUiThread {
-                    log("âš  nÃ£o consegui atualizar o yt-dlp: ${e.message}")
-                    if (manual) status("Falha ao atualizar (sem internet?). Continuo com a versÃ£o embutida.")
+                    ok && manual -> status("Motor já está na última versão ($depois).")
+                    !ok && manual -> status("Não consegui atualizar (sem internet?). Uso a versão embutida.")
                 }
             }
         }.start()
     }
 
-    private fun copiarLog() {
-        val conteudo = "Baixatron ${BuildConfig.VERSION_NAME} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
-            "yt-dlp ${versaoYtdlp()}\n---\n" + tvLog.text.toString()
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("log", conteudo))
-        Toast.makeText(this, "Log copiado â€” cole no chat/issue", Toast.LENGTH_SHORT).show()
+    private fun tentarAtualizar(): Boolean = try {
+        YoutubeDL.getInstance().updateYoutubeDL(applicationContext)
+        motorAtualizado = true
+        true
+    } catch (e: Throwable) {
+        log("⚠ falha ao atualizar o yt-dlp: ${e.message}")
+        false
     }
+
+    // ---------------- download ----------------
 
     private fun opcoesDeFormato(req: YoutubeDLRequest) {
         if (rbAudio.isChecked) {
@@ -197,52 +202,143 @@ class MainActivity : AppCompatActivity() {
         val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
 
         Thread {
+            var novos: List<File> = emptyList()
             try {
-                val req = YoutubeDLRequest(url)
-                opcoesDeFormato(req)
-                req.addOption("-o", File(pasta, "%(title).80B.%(ext)s").absolutePath)
-                req.addOption("--no-mtime")
-                req.addOption("--no-playlist")
-
-                YoutubeDL.getInstance().execute(req, null) { progresso, _, linha ->
-                    runOnUiThread {
-                        if (progresso >= 0f) {
-                            pb.progress = progresso.toInt()
-                            status("Baixandoâ€¦ ${progresso.toInt()}%")
-                        } else if (linha.isNotBlank()) {
-                            log(linha.trim())
-                        }
-                    }
+                if (!motorAtualizado) {
+                    runOnUiThread { status("Atualizando o motor antes de baixar…") }
+                    tentarAtualizar()
                 }
-
-                val novos = pasta.listFiles()?.filter { it.isFile && it.name !in antes } ?: emptyList()
-                val uris = novos.mapNotNull { publicarNaGaleria(it) }
-                runOnUiThread {
-                    if (novos.isEmpty()) {
-                        status("Nada foi salvo.")
-                    } else {
-                        status("ConcluÃ­do âœ”  (${novos.size} arquivo)")
-                        novos.forEach { log("âœ” ${it.name}") }
-                    }
-                    if (uris.isNotEmpty()) oferecerAbrir(uris.last())
-                }
+                novos = baixarComYtdlp(url)
             } catch (e: Throwable) {
-                runOnUiThread {
-                    status("Erro: ${e.message}")
-                    log("âœ– ${e.message}")
-                    log("â†’ tente â€œAtualizar motorâ€ e baixar de novo. Se persistir, use â€œCopiar logâ€.")
+                log("✖ ${e.message}")
+                novos = emptyList()
+                if (ehTikTok(url)) {
+                    runOnUiThread { status("TikTok: tentando o plano B…") }
+                    try {
+                        novos = listOf(baixarTikTok(url))
+                    } catch (e2: Throwable) {
+                        log("⚠ plano B do TikTok também falhou: ${e2.message}")
+                    }
+                }
+                if (novos.isEmpty()) {
+                    runOnUiThread {
+                        status("Erro: ${e.message}")
+                        log("→ toque em “Atualizar motor” e tente de novo. Se persistir, use “Copiar log”.")
+                    }
                 }
             } finally {
+                if (novos.isNotEmpty()) {
+                    val uris = novos.mapNotNull { publicarNaGaleria(it) }
+                    runOnUiThread {
+                        status("Concluído ✔  (${novos.size} arquivo)")
+                        novos.forEach { log("✔ ${it.name}") }
+                        if (uris.isNotEmpty()) oferecerAbrir(uris.last())
+                    }
+                }
+                val restantes = pasta.listFiles()?.filter { it.isFile && it.name !in antes }?.size ?: 0
                 runOnUiThread {
                     rodando = false
                     btnBaixar.isEnabled = motorPronto
                     pb.visibility = View.GONE
+                    if (novos.isEmpty() && restantes == 0 && tvStatus.text.startsWith("Baixando")) {
+                        status("Nada foi salvo.")
+                    }
                 }
             }
         }.start()
     }
 
-    /** Copia o arquivo para a galeria (Movies/Baixatron ou Music/Baixatron) e devolve o Uri pÃºblico. */
+    private fun baixarComYtdlp(url: String): List<File> {
+        val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        val req = YoutubeDLRequest(url)
+        opcoesDeFormato(req)
+        req.addOption("-o", File(pasta, "%(title).80B.%(ext)s").absolutePath)
+        req.addOption("--no-mtime")
+        req.addOption("--no-playlist")
+
+        YoutubeDL.getInstance().execute(req, null) { progresso, _, linha ->
+            runOnUiThread {
+                if (progresso >= 0f) {
+                    pb.progress = progresso.toInt()
+                    status("Baixando… ${progresso.toInt()}%")
+                } else if (linha.isNotBlank()) {
+                    log(linha.trim())
+                }
+            }
+        }
+        return pasta.listFiles()?.filter { it.isFile && it.name !in antes } ?: emptyList()
+    }
+
+    // ---------------- plano B: TikTok ----------------
+
+    private fun ehTikTok(u: String): Boolean = u.contains("tiktok.com", true)
+
+    /** O TikTok exige impressão digital de navegador (que o Android não tem): usa o tikwm.com. */
+    private fun baixarTikTok(url: String): File {
+        val api = "https://www.tikwm.com/api/?hd=1&url=" + URLEncoder.encode(url, "UTF-8")
+        val json = JSONObject(abrir(api).bufferedReader().use { it.readText() })
+        if (json.optInt("code", -1) != 0) {
+            throw RuntimeException(json.optString("msg", "o serviço do TikTok recusou o link"))
+        }
+        val d = json.getJSONObject("data")
+        val audio = rbAudio.isChecked
+        val link = if (audio) {
+            d.optString("music")
+        } else {
+            d.optString("hdplay").ifBlank { d.optString("play") }
+        }
+        if (link.isBlank()) throw RuntimeException("o serviço não devolveu o arquivo")
+        val titulo = d.optString("title")
+            .replace(Regex("[\\\\/:*?\"<>|\\r\\n]+"), " ")
+            .trim()
+            .take(80)
+            .ifBlank { d.optString("id", "tiktok") }
+        val destino = File(pasta, titulo + if (audio) ".mp3" else ".mp4")
+        baixarArquivo(link, destino)
+        return destino
+    }
+
+    private fun abrir(link: String): java.io.InputStream {
+        val c = URL(link).openConnection() as HttpURLConnection
+        c.connectTimeout = 20000
+        c.readTimeout = 30000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
+        c.instanceFollowRedirects = true
+        return c.inputStream
+    }
+
+    private fun baixarArquivo(link: String, destino: File) {
+        val c = URL(link).openConnection() as HttpURLConnection
+        c.connectTimeout = 20000
+        c.readTimeout = 60000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14)")
+        c.instanceFollowRedirects = true
+        val total = c.contentLengthLong
+        c.inputStream.use { entrada ->
+            destino.outputStream().use { saida ->
+                val buf = ByteArray(64 * 1024)
+                var lidos = 0L
+                while (true) {
+                    if (!rodando) throw RuntimeException("cancelado")
+                    val n = entrada.read(buf)
+                    if (n <= 0) break
+                    saida.write(buf, 0, n)
+                    lidos += n
+                    if (total > 0) {
+                        val pct = (lidos * 100 / total).toInt()
+                        runOnUiThread {
+                            pb.progress = pct
+                            status("Baixando… $pct%")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------- galeria ----------------
+
+    /** Copia o arquivo para a galeria (Movies/Baixatron ou Music/Baixatron) e devolve o Uri público. */
     private fun publicarNaGaleria(f: File): Uri? {
         val ext = f.extension.lowercase()
         val audio = ext in listOf("mp3", "m4a", "wav", "opus", "ogg")
@@ -275,14 +371,14 @@ class MainActivity : AppCompatActivity() {
             }
             uri
         } catch (e: Throwable) {
-            log("âš  nÃ£o consegui publicar na galeria: ${e.message}")
+            log("⚠ não consegui publicar na galeria: ${e.message}")
             null
         }
     }
 
     private fun oferecerAbrir(uri: Uri) {
         val dlg = AlertDialog.Builder(this, R.style.Theme_Baixatron_Dialog)
-            .setTitle("Download concluÃ­do")
+            .setTitle("Download concluído")
             .setMessage("Salvo em Movies/Baixatron ou Music/Baixatron.")
             .setPositiveButton("Abrir") { _, _ ->
                 try {
@@ -314,7 +410,6 @@ class MainActivity : AppCompatActivity() {
             .setNegativeButton("Fechar", null)
             .create()
 
-        // o tema escuro do app deixa o texto branco; no diÃ¡logo claro isso some
         dlg.setOnShowListener {
             val escuro = android.graphics.Color.parseColor("#1A1A1A")
             intArrayOf(
@@ -324,6 +419,16 @@ class MainActivity : AppCompatActivity() {
             ).forEach { dlg.getButton(it)?.setTextColor(escuro) }
         }
         dlg.show()
+    }
+
+    // ---------------- utilidades ----------------
+
+    private fun copiarLog() {
+        val conteudo = "Baixatron ${BuildConfig.VERSION_NAME} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+            "yt-dlp ${versaoYtdlp()}\n---\n" + tvLog.text.toString()
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("log", conteudo))
+        Toast.makeText(this, "Log copiado — cole no chat/issue", Toast.LENGTH_SHORT).show()
     }
 
     private fun status(t: String) {

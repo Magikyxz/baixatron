@@ -1,38 +1,38 @@
 # Baixatron
 
-Interface gráfica simples (e um pouco retrô) para baixar vídeo e áudio de vários sites, usando
+Interface grÃ¡fica simples (e um pouco retrÃ´) para baixar vÃ­deo e Ã¡udio de vÃ¡rios sites, usando
 [yt-dlp](https://github.com/yt-dlp/yt-dlp) por baixo.
 
-Feita em Python + CustomTkinter, sem instalador: roda direto pelo `python` ou como `.exe` único.
+Feita em Python + CustomTkinter, sem instalador: roda direto pelo `python` ou como `.exe` Ãºnico.
 
 ![tela do Baixatron](banner.png)
 
 ## Recursos
 
-- **Vídeo + áudio**, **só vídeo**, **só áudio** ou **separados** (um arquivo de vídeo e um de áudio)
-- Qualidade até 4K, com formato de vídeo (MP4/H.264, MKV, WEBM) e de áudio (MP3, M4A, WAV)
-- **Trecho**: baixa só um pedaço (ex.: `0:30` até `1:45`)
-- Prévia com título, duração, autor e miniatura antes de baixar
+- **VÃ­deo + Ã¡udio**, **sÃ³ vÃ­deo**, **sÃ³ Ã¡udio** ou **separados** (um arquivo de vÃ­deo e um de Ã¡udio)
+- Qualidade atÃ© 4K, com formato de vÃ­deo (MP4/H.264, MKV, WEBM) e de Ã¡udio (MP3, M4A, WAV)
+- **Trecho**: baixa sÃ³ um pedaÃ§o (ex.: `0:30` atÃ© `1:45`)
+- PrÃ©via com tÃ­tulo, duraÃ§Ã£o, autor e miniatura antes de baixar
 - Login por **cookies do navegador** (Firefox, Chrome, Edge, Brave, Opera) ou `cookies.txt`
-- **Perfil TLS de navegador** (`curl_cffi`) — necessário em sites que bloqueiam scripts (Reddit, Instagram, X)
-- Planos B automáticos: TikTok (`tikwm`) e X/Twitter (`fxtwitter`) quando o yt-dlp falha
+- **Perfil TLS de navegador** (`curl_cffi`) â€” necessÃ¡rio em sites que bloqueiam scripts (Reddit, Instagram, X)
+- Planos B automÃ¡ticos: TikTok (`tikwm`) e X/Twitter (`fxtwitter`) quando o yt-dlp falha
 - Salvar miniatura, abrir a pasta ao terminar, cancelar download
-- Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
-- Música de fundo opcional (Windows)
+- Ãcone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
+- MÃºsica de fundo opcional (Windows)
 
-## Instalação (usuário final)
+## InstalaÃ§Ã£o (usuÃ¡rio final)
 
 1. Baixe **`Baixatron.exe`**.
-2. Dê dois cliques. Acabou — não precisa de Python, ffmpeg nem instalar nada.
+2. DÃª dois cliques. Acabou â€” nÃ£o precisa de Python, ffmpeg nem instalar nada.
 
-O app salva em `Downloads` por padrão e guarda suas preferências em `~/.baixador_youtube.json`.
-Para abrir junto com o Windows, crie um atalho na pasta *Inicialização* com o argumento `--tray`
+O app salva em `Downloads` por padrÃ£o e guarda suas preferÃªncias em `~/.baixador_youtube.json`.
+Para abrir junto com o Windows, crie um atalho na pasta *InicializaÃ§Ã£o* com o argumento `--tray`
 (abre direto na bandeja).
 
 ## Requisitos
 
 - Python 3.10+ (testado no 3.14)
-- Windows (a música de fundo e a bandeja usam APIs do Windows; o download em si é multiplataforma)
+- Windows (a mÃºsica de fundo e a bandeja usam APIs do Windows; o download em si Ã© multiplataforma)
 - `ffmpeg` no PATH **ou** o pacote `imageio-ffmpeg` (o app resolve sozinho)
 
 ## Como rodar
@@ -48,8 +48,8 @@ python baixador_youtube.py
 criar_app.bat
 ```
 
-Gera **`dist\Baixatron.exe`** — um arquivo único de ~90 MB que já traz Python, yt-dlp, ffmpeg,
-o banner e a música. É só baixar e abrir: não precisa instalar nada.
+Gera **`dist\Baixatron.exe`** â€” um arquivo Ãºnico de ~90 MB que jÃ¡ traz Python, yt-dlp, ffmpeg,
+o banner e a mÃºsica. Ã‰ sÃ³ baixar e abrir: nÃ£o precisa instalar nada.
 
 O equivalente manual:
 
@@ -57,13 +57,13 @@ O equivalente manual:
 pyinstaller Baixatron.spec
 ```
 
-> **Música:** o build embute `music.mp3` (ou `musica.*`) se o arquivo estiver na pasta.
-> Para gerar uma versão **sem** música (recomendado ao publicar uma release, já que a faixa é de
+> **MÃºsica:** o build embute `music.mp3` (ou `musica.*`) se o arquivo estiver na pasta.
+> Para gerar uma versÃ£o **sem** mÃºsica (recomendado ao publicar uma release, jÃ¡ que a faixa Ã© de
 > terceiros), rode `set BAIXATRON_SEM_MUSICA=1` antes de `criar_app.bat`.
 
 ## Android
 
-Também tem versão Android: um **APK único (97 MB)** com yt-dlp e ffmpeg embutidos —
+TambÃ©m tem versÃ£o Android: um **APK Ãºnico (97 MB)** com yt-dlp e ffmpeg embutidos â€”
 sem Termux, sem root, sem Python.
 
 ![Baixatron no Android](android/screenshot.png)
@@ -73,12 +73,14 @@ desconhecidas". O app aparece como **Baixatron**.
 
 O que funciona:
 
-- **Vídeo + áudio** (MP4) ou **só áudio** (MP3), com qualidade ajustável
-- Salva em `Movies/Baixatron` / `Music/Baixatron` — aparece na galeria
-- **Recebe link compartilhado**: em qualquer app, Compartilhar → Baixatron
+- **VÃ­deo + Ã¡udio** (MP4) ou **sÃ³ Ã¡udio** (MP3), com qualidade ajustÃ¡vel
+- Salva em `Movies/Baixatron` / `Music/Baixatron` â€” aparece na galeria
+- **Recebe link compartilhado**: em qualquer app, Compartilhar â†’ Baixatron
+- Atualiza o yt-dlp sozinho ao abrir (o motor embutido envelhece) e tem botão **Copiar log
+- TikTok: usa o yt-dlp atualizado e, se preciso, um plano B sem marca d'água
 - Progresso na tela e log do yt-dlp
 
-Limitações da versão Android: não usa cookies de navegador (Reddit e Instagram podem exigir
+LimitaÃ§Ãµes da versÃ£o Android: nÃ£o usa cookies de navegador (Reddit e Instagram podem exigir
 login e falhar), sem MKV/WEBM e sem fila de downloads.
 
 **Compilar:**
@@ -94,62 +96,62 @@ gradle assembleRelease
 
 Requisitos: JDK 17+ e Android SDK (platform 34, build-tools 34.0.0).
 
-## Configuração
+## ConfiguraÃ§Ã£o
 
-As preferências ficam em `~/.baixador_youtube.json` (pasta de destino, qualidade, formato, navegador
-de cookies, música). Apague o arquivo para voltar ao padrão.
+As preferÃªncias ficam em `~/.baixador_youtube.json` (pasta de destino, qualidade, formato, navegador
+de cookies, mÃºsica). Apague o arquivo para voltar ao padrÃ£o.
 
 ## Sites suportados
 
 Tudo o que o [yt-dlp suporta](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)
-(~1800 sites). Na prática, os mais usados:
+(~1800 sites). Na prÃ¡tica, os mais usados:
 
-| Site | Observação |
+| Site | ObservaÃ§Ã£o |
 |---|---|
 | YouTube | melhor sem cookies; se falhar, o app tenta de novo sem eles |
 | Reddit | **exige** cookies de um navegador logado + `curl_cffi` |
 | Instagram, X/Twitter, TikTok, Facebook | normalmente exigem login (cookies) |
-| TikTok | tem plano B sem marca d'água (`tikwm`) |
-| X/Twitter | tem plano B para posts públicos (`fxtwitter`) |
-| Vimeo, Dailymotion, Streamable, Imgur, Bluesky, Twitch, Pinterest… | direto pelo yt-dlp |
+| TikTok | tem plano B sem marca d'Ã¡gua (`tikwm`) |
+| X/Twitter | tem plano B para posts pÃºblicos (`fxtwitter`) |
+| Vimeo, Dailymotion, Streamable, Imgur, Bluesky, Twitch, Pinterestâ€¦ | direto pelo yt-dlp |
 
 ## Problemas comuns
 
 | Mensagem | O que fazer |
 |---|---|
-| `Account authentication is required` | escolha o navegador onde você está logado, em *Login (cookies do navegador)* |
-| `Your IP address is unable to access the Reddit API` | confirme que `curl_cffi` está instalado e escolha o Firefox |
-| `Requested format is not available` | o site não tem o formato pedido — tente qualidade "Melhor" |
-| `No video formats found` (YouTube) | cookies do navegador atrapalham; o app já repete sem cookies |
+| `Account authentication is required` | escolha o navegador onde vocÃª estÃ¡ logado, em *Login (cookies do navegador)* |
+| `Your IP address is unable to access the Reddit API` | confirme que `curl_cffi` estÃ¡ instalado e escolha o Firefox |
+| `Requested format is not available` | o site nÃ£o tem o formato pedido â€” tente qualidade "Melhor" |
+| `No video formats found` (YouTube) | cookies do navegador atrapalham; o app jÃ¡ repete sem cookies |
 | `Sign in to confirm you're not a bot` | use cookies de um navegador logado |
 
 O yt-dlp muda toda semana: se um site parar de funcionar, atualize com
-`pip install -U "yt-dlp[default]"` (ou rode `criar_app.bat`, que atualiza e reconstrói).
+`pip install -U "yt-dlp[default]"` (ou rode `criar_app.bat`, que atualiza e reconstrÃ³i).
 
-## Diagnóstico rápido
+## DiagnÃ³stico rÃ¡pido
 
-O executável aceita um modo de teste sem abrir a janela:
+O executÃ¡vel aceita um modo de teste sem abrir a janela:
 
 ```bash
 Baixatron.exe --teste "https://exemplo.com/video" C:\pasta\de\teste
 ```
 
-O relatório sai em `%TEMP%\baixatron_teste.txt`.
+O relatÃ³rio sai em `%TEMP%\baixatron_teste.txt`.
 
 ## Ideias para o futuro
 
-- [ ] Fila de downloads / colar vários links
-- [ ] Assistir área de transferência e oferecer o download
+- [ ] Fila de downloads / colar vÃ¡rios links
+- [ ] Assistir Ã¡rea de transferÃªncia e oferecer o download
 - [ ] Legendas e playlists
-- [ ] `pyproject.toml` + testes automatizados das funções puras
-- [ ] Build automático no GitHub Actions a cada tag
+- [ ] `pyproject.toml` + testes automatizados das funÃ§Ãµes puras
+- [ ] Build automÃ¡tico no GitHub Actions a cada tag
 
 ## Aviso
 
-Ferramenta para uso pessoal. Baixe apenas conteúdo que você tenha direito de baixar e respeite
-os termos de uso de cada site e os direitos autorais. Os autores não se responsabilizam pelo uso.
+Ferramenta para uso pessoal. Baixe apenas conteÃºdo que vocÃª tenha direito de baixar e respeite
+os termos de uso de cada site e os direitos autorais. Os autores nÃ£o se responsabilizam pelo uso.
 
-## Licença
+## LicenÃ§a
 
-MIT — veja [LICENSE](LICENSE). O download é feito pelo yt-dlp (Unlicense), e o app usa
+MIT â€” veja [LICENSE](LICENSE). O download Ã© feito pelo yt-dlp (Unlicense), e o app usa
 CustomTkinter, Pillow, imageio-ffmpeg e pystray.
