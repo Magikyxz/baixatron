@@ -195,8 +195,39 @@ def limpa(m):
     return re.sub(r"\x1b\[[0-9;]*m", "", str(m)).replace("ERROR: ", "")
 
 
+def proteger_escala():
+    """CustomTkinter 6.0.0 esconde a janela com alpha=0.15 enquanto recalcula o DPI e só
+    restaura depois — se o recálculo falhar, ela fica presa em 15%. Aqui o valor é sempre
+    restaurado."""
+    try:
+        from customtkinter.windows.widgets.scaling.scaling_tracker import ScalingTracker
+    except Exception:
+        return False
+    if getattr(ScalingTracker, "_bt_protegido", False):
+        return True
+    original = ScalingTracker.check_dpi_scaling
+
+    def seguro():
+        try:
+            return original()
+        finally:
+            for janela in list(getattr(ScalingTracker, "window_widgets_dict", {})):
+                try:
+                    janela.attributes("-alpha", 1.0)
+                except Exception:
+                    pass
+
+    try:
+        ScalingTracker.check_dpi_scaling = staticmethod(seguro)
+        ScalingTracker._bt_protegido = True
+    except Exception:
+        return False
+    return True
+
+
 class App(ctk.CTk):
     def __init__(self, iniciar_oculto=False):
+        proteger_escala()
         super().__init__()
         ctk.set_appearance_mode("dark")
         self.title("Baixatron")
@@ -224,6 +255,7 @@ class App(ctk.CTk):
         self._modo(c.get("modo", MODOS[0]))
         self.protocol("WM_DELETE_WINDOW", self._fechar)
         self._tray_iniciar()
+        self.after(1000, self._vigiar_opacidade)
         if iniciar_oculto:
             if self.tray: self.withdraw(); self.oculto = True
             else: self._log("⚠ Sem ícone na bandeja: abrindo a janela normalmente.")
@@ -522,6 +554,17 @@ class App(ctk.CTk):
 
     def _mostrar(self):
         self.deiconify(); self.lift(); self.focus_force(); self.oculto = False
+        try: self.attributes("-alpha", 1.0)
+        except Exception: pass
+
+    def _vigiar_opacidade(self):
+        """Rede de segurança: o CustomTkinter 6.0.0 esconde a janela (alpha 0.15) ao recalcular
+        o DPI e pode não restaurar. Aqui a opacidade volta a 100% sempre que preciso."""
+        try:
+            self.attributes("-alpha", 1.0)
+        except Exception:
+            pass
+        self.after(1000, self._vigiar_opacidade)
 
     def _sair(self):
         try:
