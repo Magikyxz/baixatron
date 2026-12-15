@@ -43,8 +43,16 @@ class MainActivity : AppCompatActivity() {
 
     private var motorPronto = false
     private var motorAtualizado = false
+    private var atualizando = false
     private var rodando = false
+    private var autoBaixarDepois = false
+    private var colarPendente = false
+    private var ultimoClip: String? = null
     private lateinit var pasta: File
+
+    companion object {
+        const val ACAO_COLAR = "com.magikyxz.baixatron.COLAR"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,11 +88,62 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- entrada ----------------
 
-    private fun colar() {
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        tratarIntent(intent)
+    }
+
+    /** O Android 10+ só libera o clipboard para o app com foco de janela — então é aqui que lemos. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        if (colarPendente) {
+            colarPendente = false
+            colarDaClipboard(baixar = true)
+        } else if (!rodando && etUrl.text.isNullOrBlank()) {
+            colarDaClipboard(baixar = false)
+        }
+    }
+
+    private fun textoClipboard(): String? {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val texto = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        return cm.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(this)
+            ?.toString()
+            ?.trim()
+    }
+
+    /** Extrai o primeiro http(s)://... de um texto (o "copiar link" às vezes vem com texto junto). */
+    private fun extrairLink(texto: String): String? {
+        val m = Regex("https?://\\S+").find(texto) ?: return null
+        return m.value.trimEnd('.', ',', ')', ';', '"', '\'')
+    }
+
+    private fun colarDaClipboard(baixar: Boolean) {
+        val t = textoClipboard()
+        val link = t?.let { extrairLink(it) }
+        if (link == null) {
+            if (baixar) status("Nada para baixar na área de transferência.")
+            return
+        }
+        ultimoClip = t
+        etUrl.setText(link)
+        if (baixar) {
+            status("Link copiado: baixando…")
+            autoBaixarDepois = true
+            tentarBaixarPendente()
+        } else {
+            status("Link copiado detectado. Toque em Baixar.")
+        }
+    }
+
+    private fun colar() {
+        val texto = textoClipboard()
         if (!texto.isNullOrBlank()) {
-            etUrl.setText(texto.trim())
+            etUrl.setText(extrairLink(texto) ?: texto)
             tvStatus.text = "Link colado. Toque em Baixar."
         } else {
             Toast.makeText(this, "Nada na área de transferência", Toast.LENGTH_SHORT).show()
@@ -92,16 +151,59 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun tratarIntent(i: Intent?) {
-        if (i?.action == Intent.ACTION_SEND && i.type == "text/plain") {
+        if (i == null) return
+        if (i.action == ACAO_COLAR) {
+            // veio do tile (Configurações Rápidas) ou do atalho do ícone: cola e baixa
+            colarPendente = true
+            if (hasWindowFocus()) {
+                colarPendente = false
+                colarDaClipboard(baixar = true)
+            }
+            return
+        }
+        if (i.action == Intent.ACTION_SEND && i.type == "text/plain") {
             val texto = i.getStringExtra(Intent.EXTRA_TEXT)?.trim()
             if (!texto.isNullOrBlank()) {
-                etUrl.setText(texto)
+                etUrl.setText(extrairLink(texto) ?: texto)
                 tvStatus.text = "Link recebido. Toque em Baixar."
             }
         }
     }
 
+    private fun tentarBaixarPendente() {
+        if (autoBaixarDepois && motorPronto && !rodando) {
+            autoBaixarDepois = false
+            baixar()
+        }
+    }
+
     // ---------------- motor ----------------
+
+    private fun ytdlpArquivo(): File =
+        File(File(applicationContext.noBackupFilesDir, "youtubedl-android"), "yt-dlp/yt-dlp")
+
+    /** A biblioteca considera o arquivo "presente" mesmo com 0 bytes; aqui exigimos um tamanho plausível. */
+    private fun motorIntegro(): Boolean = try {
+        val f = ytdlpArquivo()
+        f.exists() && f.length() > 100_000L
+    } catch (e: Throwable) {
+        false
+    }
+
+    /** Restaura o yt-dlp embutido no APK (a atualização da biblioteca não valida o download). */
+    private fun restaurarMotor(): Boolean = try {
+        val base = File(applicationContext.noBackupFilesDir, "youtubedl-android")
+        val dir = File(base, "yt-dlp")
+        if (dir.exists()) dir.deleteRecursively()
+        YoutubeDL.getInstance().init_ytdlp(applicationContext, dir)
+        getSharedPreferences("youtubedl-android", Context.MODE_PRIVATE).edit()
+            .remove("dlpVersion").remove("dlpVersionName").apply()
+        motorIntegro()
+    } catch (e: Throwable) {
+        false
+    }
+
+    private fun garantirMotor(): Boolean = if (motorIntegro()) true else restaurarMotor()
 
     private fun iniciarMotor() {
         Thread {
@@ -111,14 +213,17 @@ class MainActivity : AppCompatActivity() {
                     FFmpeg.getInstance().init(applicationContext)
                 } catch (_: Throwable) {
                 }
+                if (!garantirMotor()) {
+                    runOnUiThread { log("⚠ motor do yt-dlp inválido e não consegui restaurar") }
+                }
                 val versao = versaoYtdlp()
                 runOnUiThread {
                     motorPronto = true
                     btnBaixar.isEnabled = true
-                    status("Pronto (yt-dlp $versao). Cole um link e toque em Baixar.")
-                    log("motor: yt-dlp $versao")
+                    status("Pronto ($versao). Cole um link e toque em Baixar.")
+                    log("motor: $versao")
+                    tentarBaixarPendente()
                 }
-                atualizarMotor(manual = false)
             } catch (e: Throwable) {
                 runOnUiThread {
                     status("Falha ao iniciar o motor: ${e.message}")
@@ -134,16 +239,16 @@ class MainActivity : AppCompatActivity() {
         "embutido"
     }
 
-    /** Baixa a versão mais nova do yt-dlp (a cópia embutida no APK envelhece em semanas). */
+    /** Atualiza o yt-dlp pelo botão (ou depois de uma falha de download). */
     private fun atualizarMotor(manual: Boolean) {
         if (rodando) {
             if (manual) Toast.makeText(this, "Termine o download atual primeiro", Toast.LENGTH_SHORT).show()
             return
         }
+        if (manual) runOnUiThread { status("Atualizando o motor (yt-dlp)…") }
         Thread {
             val antes = versaoYtdlp()
-            if (manual) runOnUiThread { status("Atualizando o motor (yt-dlp)…") }
-            val ok = tentarAtualizar()
+            val ok = atualizarAgora()
             val depois = versaoYtdlp()
             runOnUiThread {
                 when {
@@ -152,19 +257,36 @@ class MainActivity : AppCompatActivity() {
                         log("motor atualizado: $antes → $depois")
                     }
                     ok && manual -> status("Motor já está na última versão ($depois).")
-                    !ok && manual -> status("Não consegui atualizar (sem internet?). Uso a versão embutida.")
+                    !ok && manual -> status("Não consegui atualizar (sem internet?). Uso a versão atual ($depois).")
                 }
             }
         }.start()
     }
 
-    private fun tentarAtualizar(): Boolean = try {
-        YoutubeDL.getInstance().updateYoutubeDL(applicationContext)
-        motorAtualizado = true
-        true
-    } catch (e: Throwable) {
-        log("⚠ falha ao atualizar o yt-dlp: ${e.message}")
-        false
+    /** Roda a atualização (chamar de thread) e valida que o binário não veio vazio. */
+    private fun atualizarAgora(): Boolean {
+        synchronized(this) {
+            if (atualizando) return false
+            atualizando = true
+        }
+        return try {
+            YoutubeDL.getInstance().updateYoutubeDL(applicationContext)
+            val ok = motorIntegro()
+            if (!ok) {
+                log("⚠ atualização veio corrompida; restaurando o motor embutido")
+                restaurarMotor()
+            }
+            ok
+        } catch (e: Throwable) {
+            log("⚠ falha ao atualizar o yt-dlp: ${e.message}")
+            if (!motorIntegro()) restaurarMotor()
+            false
+        } finally {
+            synchronized(this) {
+                atualizando = false
+                motorAtualizado = true
+            }
+        }
     }
 
     // ---------------- download ----------------
@@ -203,30 +325,40 @@ class MainActivity : AppCompatActivity() {
 
         Thread {
             var novos: List<File> = emptyList()
+            var erro: Throwable? = null
             try {
-                if (!motorAtualizado) {
-                    runOnUiThread { status("Atualizando o motor antes de baixar…") }
-                    tentarAtualizar()
-                }
                 novos = baixarComYtdlp(url)
             } catch (e: Throwable) {
+                erro = e
                 log("✖ ${e.message}")
-                novos = emptyList()
-                if (ehTikTok(url)) {
-                    runOnUiThread { status("TikTok: tentando o plano B…") }
-                    try {
-                        novos = listOf(baixarTikTok(url))
-                    } catch (e2: Throwable) {
-                        log("⚠ plano B do TikTok também falhou: ${e2.message}")
+                // falhou? tenta atualizar o motor uma vez e repetir o download
+                if (!motorAtualizado) {
+                    runOnUiThread { status("Falhou. Atualizando o motor e tentando de novo…") }
+                    val antesVersao = versaoYtdlp()
+                    val ok = atualizarAgora()
+                    if (ok && versaoYtdlp() != antesVersao) {
+                        try {
+                            novos = baixarComYtdlp(url)
+                            erro = null
+                        } catch (e2: Throwable) {
+                            erro = e2
+                            log("✖ ${e2.message}")
+                        }
                     }
                 }
-                if (novos.isEmpty()) {
-                    runOnUiThread {
-                        status("Erro: ${e.message}")
-                        log("→ toque em “Atualizar motor” e tente de novo. Se persistir, use “Copiar log”.")
-                    }
+            }
+
+            if (novos.isEmpty() && ehTikTok(url)) {
+                runOnUiThread { status("TikTok: tentando o plano B…") }
+                try {
+                    novos = listOf(baixarTikTok(url))
+                    erro = null
+                } catch (e2: Throwable) {
+                    log("⚠ plano B do TikTok também falhou: ${e2.message}")
                 }
-            } finally {
+            }
+
+            try {
                 if (novos.isNotEmpty()) {
                     val uris = novos.mapNotNull { publicarNaGaleria(it) }
                     runOnUiThread {
@@ -234,15 +366,22 @@ class MainActivity : AppCompatActivity() {
                         novos.forEach { log("✔ ${it.name}") }
                         if (uris.isNotEmpty()) oferecerAbrir(uris.last())
                     }
+                } else {
+                    val motivo = erro?.message
+                    runOnUiThread {
+                        if (motivo != null) {
+                            status("Erro: $motivo")
+                            log("→ toque em “Atualizar motor” e tente de novo. Se persistir, use “Copiar log”.")
+                        } else {
+                            status("Nada foi salvo.")
+                        }
+                    }
                 }
-                val restantes = pasta.listFiles()?.filter { it.isFile && it.name !in antes }?.size ?: 0
+            } finally {
                 runOnUiThread {
                     rodando = false
                     btnBaixar.isEnabled = motorPronto
                     pb.visibility = View.GONE
-                    if (novos.isEmpty() && restantes == 0 && tvStatus.text.startsWith("Baixando")) {
-                        status("Nada foi salvo.")
-                    }
                 }
             }
         }.start()

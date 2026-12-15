@@ -195,6 +195,12 @@ def limpa(m):
     return re.sub(r"\x1b\[[0-9;]*m", "", str(m)).replace("ERROR: ", "")
 
 
+def extrair_link(texto):
+    """Primeiro http(s)://... de um texto colado (o “copiar link” às vezes vem com texto junto)."""
+    m = re.search(r"https?://\S+", texto or "")
+    return m.group(0).rstrip(".,);\"'") if m else None
+
+
 def proteger_escala():
     """CustomTkinter 6.0.0 esconde a janela com alpha=0.15 enquanto recalcula o DPI e só
     restaura depois — se o recálculo falhar, ela fica presa em 15%. Aqui o valor é sempre
@@ -245,6 +251,7 @@ class App(ctk.CTk):
         self.abrir = ctk.BooleanVar(value=c.get("abrir", True))
         self.ocupado = self.cancelar = False
         self.tray, self.oculto, self._avisou = None, False, False
+        self._ultimo_clip, self._popup = None, None
         self.thumb = self.banner = None
         self.modo_var = ctk.StringVar(value=MODOS[0])
         self.musica_on, self.vol, self.musica_ok = c.get("musica", True), c.get("vol", 0.3), False
@@ -256,6 +263,7 @@ class App(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self._fechar)
         self._tray_iniciar()
         self.after(1000, self._vigiar_opacidade)
+        self._iniciar_vigia_clipboard()
         if iniciar_oculto:
             if self.tray: self.withdraw(); self.oculto = True
             else: self._log("⚠ Sem ícone na bandeja: abrindo a janela normalmente.")
@@ -565,6 +573,78 @@ class App(ctk.CTk):
         except Exception:
             pass
         self.after(1000, self._vigiar_opacidade)
+
+    # ---------------- link copiado ----------------
+
+    def _iniciar_vigia_clipboard(self):
+        try:
+            self._ultimo_clip = self.clipboard_get()
+        except Exception:
+            self._ultimo_clip = None
+        self.after(900, self._vigiar_clipboard)
+
+    def _vigiar_clipboard(self):
+        """A cada ~0,8s vê se entrou um link novo na área de transferência."""
+        try:
+            txt = self.clipboard_get()
+        except Exception:
+            txt = None
+        if txt and txt != self._ultimo_clip:
+            self._ultimo_clip = txt
+            link = extrair_link(txt)
+            if link and link != self.e_url.get().strip():
+                self._oferecer_link(link)
+        self.after(800, self._vigiar_clipboard)
+
+    def _oferecer_link(self, link):
+        """Pop-up no canto da tela: 'Baixar' já preenche o link e começa o download."""
+        try:
+            if self._popup is not None and self._popup.winfo_exists():
+                self._popup.destroy()
+        except Exception:
+            pass
+        try:
+            host = urllib.parse.urlsplit(link).netloc or "link"
+            top = ctk.CTkToplevel(self)
+            top.overrideredirect(True)
+            top.title("Link copiado")
+            top.attributes("-topmost", True)
+            top.configure(fg_color=PAINEL)
+            quadro = ctk.CTkFrame(top, fg_color=PAINEL, border_width=1, border_color=LINHA, corner_radius=0)
+            quadro.pack(padx=1, pady=1)
+            ctk.CTkLabel(quadro, text="Link copiado de " + host,
+                         font=ctk.CTkFont(family="Tahoma", size=12, weight="bold"),
+                         text_color=TEXT, anchor="w").pack(fill="x", padx=12, pady=(10, 2))
+            ctk.CTkLabel(quadro, text=link[:70] + ("…" if len(link) > 70 else ""),
+                         font=ctk.CTkFont(family="Tahoma", size=11),
+                         text_color=MUTED, anchor="w").pack(fill="x", padx=12, pady=(0, 8))
+            linha = ctk.CTkFrame(quadro, fg_color="transparent")
+            linha.pack(fill="x", padx=12, pady=(0, 10))
+            ctk.CTkButton(linha, text="Baixar", command=lambda: self._baixar_do_popup(link, top),
+                          height=30, corner_radius=0, fg_color=LARANJA, hover_color=LARANJA_H,
+                          text_color="#000000").pack(side="left", expand=True, fill="x")
+            ctk.CTkButton(linha, text="Fechar", command=top.destroy, height=30, corner_radius=0,
+                          fg_color="#1d1d1d", hover_color="#333333", text_color=TEXT).pack(
+                side="left", expand=True, fill="x", padx=(8, 0))
+            top.update_idletasks()
+            w, h = top.winfo_reqwidth(), top.winfo_reqheight()
+            x = max(0, top.winfo_screenwidth() - w - 16)
+            y = max(0, top.winfo_screenheight() - h - 70)
+            top.geometry(f"+{x}+{y}")
+            top.deiconify(); top.lift()
+            self._popup = top
+            top.after(20000, lambda: (top.winfo_exists() and top.destroy()))
+        except Exception:
+            pass
+
+    def _baixar_do_popup(self, link, top):
+        try:
+            top.destroy()
+        except Exception:
+            pass
+        self.e_url.delete(0, "end"); self.e_url.insert(0, link)
+        if not self.ocupado:
+            self._iniciar()
 
     def _sair(self):
         try:

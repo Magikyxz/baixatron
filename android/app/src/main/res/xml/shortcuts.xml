@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- atalho no icone do app (segurar o icone > Baixar link copiado) -->
+    <shortcut
+        android:shortcutId="colar_e_baixar"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_curto"
+        android:shortcutLongLabel="@string/shortcut_longo">
+        <intent
+            android:action="com.magikyxz.baixatron.COLAR"
+            android:targetPackage="com.magikyxz.baixatron"
+            android:targetClass="com.magikyxz.baixatron.MainActivity" />
+    </shortcut>
+
+    <!-- direct share: aparece no topo do menu "Compartilhar" -->
+    <share-target android:targetClass="com.magikyxz.baixatron.MainActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.magikyxz.baixatron.SHARE_TARGET" />
+    </share-target>
+</shortcuts>

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Baixatron</string>
+    <string name="tile_label">Baixatron</string>
+    <string name="shortcut_curto">Baixar link copiado</string>
+    <string name="shortcut_longo">Baixar o link que está na área de transferência</string>
     <string-array name="qualidades">
         <item>Melhor</item>
         <item>1080p</item>
