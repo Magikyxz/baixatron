@@ -41,3 +41,7 @@ android/build/
 android/app/build/
 android/local.properties
 android/baixatron-release.jks
+
+# screenshots temporarios de teste
+android/tela_*.png
+android/ui*.xml
