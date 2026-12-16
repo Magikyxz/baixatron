@@ -14,8 +14,7 @@
 
         <ImageView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:adjustViewBounds="true"
+            android:layout_height="48dp"
             android:contentDescription="Baixatron"
             android:scaleType="fitCenter"
             android:src="@drawable/banner" />
@@ -24,7 +23,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:background="@drawable/painel"
             android:orientation="vertical"
             android:padding="10dp">
@@ -76,6 +75,22 @@
                     android:textColor="@color/texto"
                     android:textSize="12sp" />
             </LinearLayout>
+
+            <Button
+                android:id="@+id/btnBaixar"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/botao_dest"
+                android:backgroundTint="@null"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null"
+                android:text="Baixar"
+                android:textAllCaps="false"
+                android:textColor="@color/texto"
+                android:textSize="15sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- O que baixar -->
@@ -297,7 +312,7 @@
             <TextView
                 android:id="@+id/tvLog"
                 android:layout_width="match_parent"
-                android:layout_height="96dp"
+                android:layout_height="48dp"
                 android:layout_marginTop="4dp"
                 android:background="@drawable/campo"
                 android:fontFamily="monospace"
@@ -310,7 +325,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:text="O arquivo é salvo em Movies/Baixatron (vídeo) ou Music/Baixatron (áudio). Uso pessoal: baixe apenas o que você tem direito."
             android:textColor="@color/texto_fraco"
             android:textSize="10sp" />
@@ -319,7 +334,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
             android:orientation="horizontal">
 
             <Button
@@ -353,23 +368,6 @@
                 android:textAllCaps="false"
                 android:textColor="@color/texto"
                 android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnBaixar"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="8dp"
-                android:layout_weight="2"
-                android:background="@drawable/botao_dest"
-                android:backgroundTint="@null"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:stateListAnimator="@null"
-                android:text="Baixar"
-                android:textAllCaps="false"
-                android:textColor="@color/texto"
-                android:textSize="13sp"
-                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>
