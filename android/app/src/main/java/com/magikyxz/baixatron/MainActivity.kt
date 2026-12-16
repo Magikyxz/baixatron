@@ -56,6 +56,7 @@ class MainActivity : AppCompatActivity() {
     private var processoAtual: String? = null
     private var autoBaixarDepois = false
     private var colarPendente = false
+    private var bolhaPendente = false
     private var ultimoClip: String? = null
     private lateinit var pasta: File
 
@@ -216,11 +217,26 @@ class MainActivity : AppCompatActivity() {
     private fun atualizarTextoBolha() {
         if (!::btnBolha.isInitialized) return
         val ligada = bolhaAtivaPref() && Settings.canDrawOverlays(this)
-        btnBolha.text = if (ligada) "Bolha: on" else "Bolha: off"
+        if (ligada) {
+            btnBolha.text = "⬇  BOLHA LIGADA — TOQUE PARA DESLIGAR"
+            btnBolha.setBackgroundResource(R.drawable.botao_bolha_on)
+            btnBolha.setTextColor(0xFF000000.toInt())
+        } else {
+            btnBolha.text = "⬇  ATIVAR BOLHA"
+            btnBolha.setBackgroundResource(R.drawable.botao_bolha_off)
+            btnBolha.setTextColor(0xFFF28C28.toInt())
+        }
     }
 
     override fun onResume() {
         super.onResume()
+        // voltou da tela "Sobre outros apps" com a permissão concedida: liga a bolha sozinho
+        if (bolhaPendente && Settings.canDrawOverlays(this)) {
+            bolhaPendente = false
+            getSharedPreferences("baixatron", Context.MODE_PRIVATE).edit().putBoolean("bolha", true).apply()
+            iniciarBolha()
+            status("Bolha ligada: toque nela depois de copiar um link.")
+        }
         atualizarTextoBolha()
     }
 
@@ -232,6 +248,7 @@ class MainActivity : AppCompatActivity() {
     private fun alternarBolha() {
         if (!bolhaAtivaPref()) {
             if (!Settings.canDrawOverlays(this)) {
+                bolhaPendente = true
                 Toast.makeText(this, "Permita “Sobre outros apps” para o Baixatron", Toast.LENGTH_LONG).show()
                 startActivity(
                     Intent(

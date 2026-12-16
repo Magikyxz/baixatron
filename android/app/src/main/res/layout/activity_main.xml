@@ -82,7 +82,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:background="@drawable/painel"
             android:orientation="vertical"
             android:padding="10dp">
@@ -149,7 +149,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:background="@drawable/painel"
             android:orientation="vertical"
             android:padding="10dp">
@@ -188,11 +188,53 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Bolha flutuante (opcao em destaque) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/painel"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Bolha flutuante (opcional)"
+                android:textColor="@color/texto"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Copiou um link? Ative a bolha e toque na bolinha laranja na borda da tela para baixar. Precisa permitir “Sobre outros apps”."
+                android:textColor="@color/texto_fraco"
+                android:textSize="11sp" />
+
+            <Button
+                android:id="@+id/btnBolha"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/botao_bolha_off"
+                android:backgroundTint="@null"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null"
+                android:text="⬇  ATIVAR BOLHA"
+                android:textAllCaps="false"
+                android:textColor="@color/laranja"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <!-- status + barra + links + log -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:background="@drawable/painel"
             android:orientation="vertical"
             android:padding="10dp">
@@ -250,28 +292,12 @@
                     android:textAllCaps="false"
                     android:textColor="@color/laranja"
                     android:textSize="11sp" />
-
-                <Button
-                    android:id="@+id/btnBolha"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="18dp"
-                    android:background="@null"
-                    android:minHeight="0dp"
-                    android:minWidth="0dp"
-                    android:paddingLeft="0dp"
-                    android:paddingRight="0dp"
-                    android:stateListAnimator="@null"
-                    android:text="Bolha: off"
-                    android:textAllCaps="false"
-                    android:textColor="@color/laranja"
-                    android:textSize="11sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tvLog"
                 android:layout_width="match_parent"
-                android:layout_height="150dp"
+                android:layout_height="96dp"
                 android:layout_marginTop="4dp"
                 android:background="@drawable/campo"
                 android:fontFamily="monospace"
