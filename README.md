@@ -87,7 +87,8 @@ desconhecidas". O app aparece como **Baixatron**.
 
 O que funciona:
 
-- **Vídeo + áudio** (MP4) ou **só áudio** (MP3), com qualidade ajustável
+- **Visual no estilo do .exe**: banner, painéis com borda, 4 modos (vídeo+áudio, só vídeo, só áudio, separados), botões Sair / Cancelar / Baixar
+- **Vídeo + áudio** (MP4), **só vídeo**, **só áudio** (MP3) ou **separados**, com qualidade ajustável e cancelamento
 - Salva em `Movies/Baixatron` / `Music/Baixatron` — aparece na galeria
 - **Recebe link compartilhado**: em qualquer app, Compartilhar → Baixatron
 - **Abra o app depois de copiar um link**: ele preenche o campo sozinho

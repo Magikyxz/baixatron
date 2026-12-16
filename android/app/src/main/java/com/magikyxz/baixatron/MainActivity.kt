@@ -38,8 +38,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etUrl: EditText
     private lateinit var spinner: Spinner
     private lateinit var rbVideo: RadioButton
+    private lateinit var rbSoVideo: RadioButton
     private lateinit var rbAudio: RadioButton
+    private lateinit var rbSeparados: RadioButton
     private lateinit var btnBaixar: Button
+    private lateinit var btnCancelar: Button
     private lateinit var pb: ProgressBar
     private lateinit var tvStatus: TextView
     private lateinit var tvLog: TextView
@@ -49,6 +52,8 @@ class MainActivity : AppCompatActivity() {
     private var motorAtualizado = false
     private var atualizando = false
     private var rodando = false
+    private var cancelarSolicitado = false
+    private var processoAtual: String? = null
     private var autoBaixarDepois = false
     private var colarPendente = false
     private var ultimoClip: String? = null
@@ -65,8 +70,11 @@ class MainActivity : AppCompatActivity() {
         etUrl = findViewById(R.id.etUrl)
         spinner = findViewById(R.id.spinnerQualidade)
         rbVideo = findViewById(R.id.rbVideo)
+        rbSoVideo = findViewById(R.id.rbSoVideo)
         rbAudio = findViewById(R.id.rbAudio)
+        rbSeparados = findViewById(R.id.rbSeparados)
         btnBaixar = findViewById(R.id.btnBaixar)
+        btnCancelar = findViewById(R.id.btnCancelar)
         pb = findViewById(R.id.pbBaixar)
         tvStatus = findViewById(R.id.tvStatus)
         tvLog = findViewById(R.id.tvLog)
@@ -79,14 +87,29 @@ class MainActivity : AppCompatActivity() {
 
         pasta = File(getExternalFilesDir(null), "downloads").apply { mkdirs() }
 
+        // os 4 radios ficam num GridLayout (2x2); o RadioGroup nao gerencia filhos aninhados
+        val radios = listOf(rbVideo, rbSoVideo, rbAudio, rbSeparados)
+        for (r in radios) {
+            r.setOnCheckedChangeListener { _, marcado ->
+                if (marcado) {
+                    radios.filter { it !== r }.forEach { it.isChecked = false }
+                    atualizarModo()
+                }
+            }
+        }
+
         findViewById<Button>(R.id.btnColar).setOnClickListener { colar() }
         findViewById<Button>(R.id.btnAtualizar).setOnClickListener { atualizarMotor(manual = true) }
         findViewById<Button>(R.id.btnCopiarLog).setOnClickListener { copiarLog() }
         btnBolha = findViewById(R.id.btnBolha)
         btnBolha.setOnClickListener { alternarBolha() }
         btnBaixar.setOnClickListener { baixar() }
+        btnCancelar.setOnClickListener { cancelar() }
+        findViewById<Button>(R.id.btnSair).setOnClickListener { finish() }
         btnBaixar.isEnabled = false
+        btnCancelar.isEnabled = false
         tvStatus.text = "Preparando o motor (só na primeira vez)…"
+        atualizarModo()
 
         iniciarMotor()
         tratarIntent(intent)
@@ -349,18 +372,31 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- download ----------------
 
+    private fun alturaAtual(): String = when (spinner.selectedItem?.toString()) {
+        "1080p" -> "[height<=1080]"
+        "720p" -> "[height<=720]"
+        "480p" -> "[height<=480]"
+        else -> ""
+    }
+
+    /** Como no .exe, a qualidade fica desabilitada quando é "só áudio". */
+    private fun atualizarModo() {
+        val soAudio = rbAudio.isChecked
+        spinner.isEnabled = !soAudio
+        spinner.alpha = if (soAudio) 0.4f else 1f
+    }
+
     private fun opcoesDeFormato(req: YoutubeDLRequest) {
+        val altura = alturaAtual()
         if (rbAudio.isChecked) {
             req.addOption("--extract-audio")
             req.addOption("--audio-format", "mp3")
             req.addOption("--audio-quality", "0")
             return
         }
-        val altura = when (spinner.selectedItem?.toString()) {
-            "1080p" -> "[height<=1080]"
-            "720p" -> "[height<=720]"
-            "480p" -> "[height<=480]"
-            else -> ""
+        if (rbSoVideo.isChecked || rbSeparados.isChecked) {
+            req.addOption("-f", "bv*$altura/b$altura/b")
+            return
         }
         req.addOption("-f", "bv*$altura+ba/b$altura/b")
         req.addOption("--merge-output-format", "mp4")
@@ -375,11 +411,12 @@ class MainActivity : AppCompatActivity() {
         if (!motorPronto || rodando) return
 
         rodando = true
+        cancelarSolicitado = false
+        processoAtual = null
         btnBaixar.isEnabled = false
-        pb.visibility = View.VISIBLE
+        btnCancelar.isEnabled = true
         pb.progress = 0
         tvLog.text = ""
-        val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
 
         Thread {
             var novos: List<File> = emptyList()
@@ -390,7 +427,7 @@ class MainActivity : AppCompatActivity() {
                 erro = e
                 log("✖ ${e.message}")
                 // falhou? tenta atualizar o motor uma vez e repetir o download
-                if (!motorAtualizado) {
+                if (!cancelarSolicitado && !motorAtualizado) {
                     runOnUiThread { status("Falhou. Atualizando o motor e tentando de novo…") }
                     val antesVersao = versaoYtdlp()
                     val ok = atualizarAgora()
@@ -406,10 +443,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            if (novos.isEmpty() && ehTikTok(url)) {
+            if (!cancelarSolicitado && novos.isEmpty() && ehTikTok(url)) {
                 runOnUiThread { status("TikTok: tentando o plano B…") }
                 try {
-                    novos = listOf(baixarTikTok(url))
+                    novos = baixarTikTok(url)
                     erro = null
                 } catch (e2: Throwable) {
                     log("⚠ plano B do TikTok também falhou: ${e2.message}")
@@ -417,7 +454,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             try {
-                if (novos.isNotEmpty()) {
+                if (cancelarSolicitado) {
+                    runOnUiThread { status("Cancelado.") }
+                } else if (novos.isNotEmpty()) {
                     val uris = novos.mapNotNull { publicarNaGaleria(it) }
                     runOnUiThread {
                         status("Concluído ✔  (${novos.size} arquivo)")
@@ -439,21 +478,29 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     rodando = false
                     btnBaixar.isEnabled = motorPronto
-                    pb.visibility = View.GONE
+                    btnCancelar.isEnabled = false
+                    processoAtual = null
                 }
             }
         }.start()
     }
 
-    private fun baixarComYtdlp(url: String): List<File> {
-        val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
-        val req = YoutubeDLRequest(url)
-        opcoesDeFormato(req)
-        req.addOption("-o", File(pasta, "%(title).80B.%(ext)s").absolutePath)
+    private fun cancelar() {
+        if (!rodando) return
+        cancelarSolicitado = true
+        processoAtual?.let { pid ->
+            try { YoutubeDL.getInstance().destroyProcessById(pid) } catch (_: Throwable) {}
+        }
+        status("Cancelando…")
+    }
+
+    private fun executarYtdlp(req: YoutubeDLRequest, modelo: String) {
+        req.addOption("-o", File(pasta, modelo).absolutePath)
         req.addOption("--no-mtime")
         req.addOption("--no-playlist")
-
-        YoutubeDL.getInstance().execute(req, null) { progresso, _, linha ->
+        val id = "bt-" + System.nanoTime()
+        processoAtual = id
+        YoutubeDL.getInstance().execute(req, id) { progresso, _, linha ->
             runOnUiThread {
                 if (progresso >= 0f) {
                     pb.progress = progresso.toInt()
@@ -463,6 +510,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun baixarComYtdlp(url: String): List<File> {
+        val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        if (rbSeparados.isChecked) {
+            val altura = alturaAtual()
+            val rv = YoutubeDLRequest(url)
+            rv.addOption("-f", "bv*$altura/b$altura/b")
+            executarYtdlp(rv, "%(title).80B [video].%(ext)s")
+            val ra = YoutubeDLRequest(url)
+            ra.addOption("--extract-audio")
+            ra.addOption("--audio-format", "mp3")
+            ra.addOption("--audio-quality", "0")
+            executarYtdlp(ra, "%(title).80B [audio].%(ext)s")
+        } else {
+            val req = YoutubeDLRequest(url)
+            opcoesDeFormato(req)
+            executarYtdlp(req, "%(title).80B.%(ext)s")
+        }
         return pasta.listFiles()?.filter { it.isFile && it.name !in antes } ?: emptyList()
     }
 
@@ -471,28 +537,36 @@ class MainActivity : AppCompatActivity() {
     private fun ehTikTok(u: String): Boolean = u.contains("tiktok.com", true)
 
     /** O TikTok exige impressão digital de navegador (que o Android não tem): usa o tikwm.com. */
-    private fun baixarTikTok(url: String): File {
+    private fun baixarTikTok(url: String): List<File> {
         val api = "https://www.tikwm.com/api/?hd=1&url=" + URLEncoder.encode(url, "UTF-8")
         val json = JSONObject(abrir(api).bufferedReader().use { it.readText() })
         if (json.optInt("code", -1) != 0) {
             throw RuntimeException(json.optString("msg", "o serviço do TikTok recusou o link"))
         }
         val d = json.getJSONObject("data")
-        val audio = rbAudio.isChecked
-        val link = if (audio) {
-            d.optString("music")
-        } else {
-            d.optString("hdplay").ifBlank { d.optString("play") }
-        }
-        if (link.isBlank()) throw RuntimeException("o serviço não devolveu o arquivo")
         val titulo = d.optString("title")
             .replace(Regex("[\\\\/:*?\"<>|\\r\\n]+"), " ")
             .trim()
             .take(80)
             .ifBlank { d.optString("id", "tiktok") }
-        val destino = File(pasta, titulo + if (audio) ".mp3" else ".mp4")
-        baixarArquivo(link, destino)
-        return destino
+        val videoLink = d.optString("hdplay").ifBlank { d.optString("play") }
+        val musicLink = d.optString("music")
+        val soAudio = rbAudio.isChecked
+        val separados = rbSeparados.isChecked
+        val arquivos = mutableListOf<File>()
+        if (soAudio || separados) {
+            if (musicLink.isBlank()) throw RuntimeException("o serviço não devolveu o áudio")
+            val destino = File(pasta, titulo + (if (separados) " [audio]" else "") + ".mp3")
+            baixarArquivo(musicLink, destino)
+            arquivos.add(destino)
+        }
+        if (!soAudio) {
+            if (videoLink.isBlank()) throw RuntimeException("o serviço não devolveu o vídeo")
+            val destino = File(pasta, titulo + (if (separados) " [video]" else "") + ".mp4")
+            baixarArquivo(videoLink, destino)
+            arquivos.add(destino)
+        }
+        return arquivos
     }
 
     private fun abrir(link: String): java.io.InputStream {
@@ -516,7 +590,7 @@ class MainActivity : AppCompatActivity() {
                 val buf = ByteArray(64 * 1024)
                 var lidos = 0L
                 while (true) {
-                    if (!rodando) throw RuntimeException("cancelado")
+                    if (!rodando || cancelarSolicitado) throw RuntimeException("cancelado")
                     val n = entrada.read(buf)
                     if (n <= 0) break
                     saida.write(buf, 0, n)

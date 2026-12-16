@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="fundo">#000000</color>
-    <color name="painel">#0A0A0A</color>
+    <color name="painel">#050505</color>
     <color name="laranja">#F28C28</color>
     <color name="texto">#FFFFFF</color>
     <color name="texto_fraco">#9A9A9A</color>
     <color name="borda">#2E2E2E</color>
+    <color name="linha">#C8C8C8</color>
+    <color name="azul">#4AA3FF</color>
+    <color name="botao">#000000</color>
+    <color name="botao_dest">#3A3A3A</color>
 </resources>

@@ -3,200 +3,347 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/fundo"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:scrollbars="none">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="18dp">
+        android:padding="14dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <ImageView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="BAIXATRON"
-            android:textColor="@color/laranja"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.08" />
+            android:adjustViewBounds="true"
+            android:contentDescription="Baixatron"
+            android:scaleType="fitCenter"
+            android:src="@drawable/banner" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="baixar vídeo e áudio de YouTube, Reddit, TikTok e mais"
-            android:textColor="@color/texto_fraco"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Link do vídeo"
-            android:textColor="@color/texto"
-            android:textStyle="bold"
-            android:textSize="13sp" />
-
+        <!-- Link do video -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
+            android:layout_marginTop="10dp"
+            android:background="@drawable/painel"
+            android:orientation="vertical"
+            android:padding="10dp">
 
-            <EditText
-                android:id="@+id/etUrl"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="https://…"
-                android:inputType="textUri"
-                android:maxLines="3"
-                android:textColor="@color/texto"
-                android:textColorHint="@color/texto_fraco"
-                android:textSize="13sp"
-                android:backgroundTint="@color/borda" />
-
-            <Button
-                android:id="@+id/btnColar"
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Colar"
-                android:textSize="12sp" />
+                android:text="Link do vídeo"
+                android:textColor="@color/texto"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etUrl"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/campo"
+                    android:backgroundTint="@null"
+                    android:hint="https://…"
+                    android:inputType="textUri"
+                    android:maxLines="2"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:textColor="@color/texto"
+                    android:textColorHint="@color/texto_fraco"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnColar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/botao"
+                    android:backgroundTint="@null"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="14dp"
+                    android:paddingRight="14dp"
+                    android:stateListAnimator="@null"
+                    android:text="Colar"
+                    android:textAllCaps="false"
+                    android:textColor="@color/texto"
+                    android:textSize="12sp" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="O que baixar"
-            android:textColor="@color/texto"
-            android:textStyle="bold"
-            android:textSize="13sp" />
-
-        <RadioGroup
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/rbVideo"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="Vídeo + áudio"
-                android:textColor="@color/texto"
-                android:textSize="13sp" />
-
-            <RadioButton
-                android:id="@+id/rbAudio"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="14dp"
-                android:text="Só áudio (MP3)"
-                android:textColor="@color/texto"
-                android:textSize="13sp" />
-        </RadioGroup>
-
-        <Spinner
-            android:id="@+id/spinnerQualidade"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="4dp"
-            android:backgroundTint="@color/borda" />
-
-        <Button
-            android:id="@+id/btnBaixar"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="14dp"
-            android:text="Baixar"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            android:backgroundTint="@color/laranja"
-            android:textColor="#000000" />
-
-        <ProgressBar
-            android:id="@+id/pbBaixar"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:max="100"
-            android:visibility="gone"
-            android:progressTint="@color/laranja" />
-
-        <TextView
-            android:id="@+id/tvStatus"
+        <!-- O que baixar -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Iniciando…"
-            android:textColor="@color/texto_fraco"
-            android:textSize="12sp" />
+            android:background="@drawable/painel"
+            android:orientation="vertical"
+            android:padding="10dp">
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="O que baixar"
+                android:textColor="@color/texto"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <GridLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:columnCount="2"
+                android:rowCount="2">
+
+                <RadioButton
+                    android:id="@+id/rbVideo"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_columnWeight="1"
+                    android:buttonTint="@color/laranja"
+                    android:checked="true"
+                    android:text="Vídeo + áudio"
+                    android:textColor="@color/texto"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbSoVideo"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_columnWeight="1"
+                    android:buttonTint="@color/laranja"
+                    android:text="Só vídeo"
+                    android:textColor="@color/texto"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbAudio"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_columnWeight="1"
+                    android:buttonTint="@color/laranja"
+                    android:text="Só áudio"
+                    android:textColor="@color/texto"
+                    android:textSize="12sp" />
+
+                <RadioButton
+                    android:id="@+id/rbSeparados"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_columnWeight="1"
+                    android:buttonTint="@color/laranja"
+                    android:text="Separados"
+                    android:textColor="@color/texto"
+                    android:textSize="12sp" />
+            </GridLayout>
+        </LinearLayout>
+
+        <!-- Qualidade -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:layout_marginTop="8dp"
+            android:background="@drawable/painel"
+            android:orientation="vertical"
+            android:padding="10dp">
 
-            <Button
-                android:id="@+id/btnAtualizar"
-                style="?android:attr/borderlessButtonStyle"
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingLeft="0dp"
-                android:text="Atualizar motor"
-                android:textAllCaps="false"
-                android:textColor="@color/laranja"
-                android:textSize="11sp" />
+                android:text="Qualidade"
+                android:textColor="@color/texto"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
-            <Button
-                android:id="@+id/btnCopiarLog"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:text="Copiar log"
-                android:textAllCaps="false"
-                android:textColor="@color/laranja"
-                android:textSize="11sp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/campo"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <Button
-                android:id="@+id/btnBolha"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="18dp"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:text="Bolha: off"
-                android:textAllCaps="false"
-                android:textColor="@color/laranja"
-                android:textSize="11sp" />
+                <Spinner
+                    android:id="@+id/spinnerQualidade"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:paddingLeft="4dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingRight="10dp"
+                    android:text="▼"
+                    android:textColor="@color/linha"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/tvLog"
+        <!-- status + barra + links + log -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="170dp"
-            android:layout_marginTop="10dp"
-            android:background="@color/painel"
-            android:fontFamily="monospace"
-            android:padding="8dp"
-            android:scrollbars="vertical"
-            android:textColor="#D0D0D0"
-            android:textSize="10sp" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/painel"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <ProgressBar
+                android:id="@+id/pbBaixar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="14dp"
+                android:max="100"
+                android:progressDrawable="@drawable/barra"
+                android:visibility="visible" />
+
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Pronto."
+                android:textColor="@color/texto_fraco"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnAtualizar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@null"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="0dp"
+                    android:paddingRight="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="Atualizar motor"
+                    android:textAllCaps="false"
+                    android:textColor="@color/laranja"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnCopiarLog"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="18dp"
+                    android:background="@null"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="0dp"
+                    android:paddingRight="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="Copiar log"
+                    android:textAllCaps="false"
+                    android:textColor="@color/laranja"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnBolha"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="18dp"
+                    android:background="@null"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:paddingLeft="0dp"
+                    android:paddingRight="0dp"
+                    android:stateListAnimator="@null"
+                    android:text="Bolha: off"
+                    android:textAllCaps="false"
+                    android:textColor="@color/laranja"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvLog"
+                android:layout_width="match_parent"
+                android:layout_height="150dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/campo"
+                android:fontFamily="monospace"
+                android:padding="8dp"
+                android:scrollbars="vertical"
+                android:textColor="#D0D0D0"
+                android:textSize="10sp" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="10dp"
             android:text="O arquivo é salvo em Movies/Baixatron (vídeo) ou Music/Baixatron (áudio). Uso pessoal: baixe apenas o que você tem direito."
             android:textColor="@color/texto_fraco"
             android:textSize="10sp" />
+
+        <!-- botoes estilo .exe -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnSair"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/botao"
+                android:backgroundTint="@null"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null"
+                android:text="Sair"
+                android:textAllCaps="false"
+                android:textColor="@color/texto"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnCancelar"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/botao"
+                android:backgroundTint="@null"
+                android:enabled="false"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null"
+                android:text="Cancelar"
+                android:textAllCaps="false"
+                android:textColor="@color/texto"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnBaixar"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="2"
+                android:background="@drawable/botao_dest"
+                android:backgroundTint="@null"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:stateListAnimator="@null"
+                android:text="Baixar"
+                android:textAllCaps="false"
+                android:textColor="@color/texto"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>
