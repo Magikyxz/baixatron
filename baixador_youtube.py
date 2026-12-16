@@ -10,7 +10,7 @@ if sys.stderr is None: sys.stderr = open(os.devnull, "w")
 
 import customtkinter as ctk
 import yt_dlp
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 from PIL import Image, ImageDraw, ImageOps
 
 try:
@@ -244,6 +244,7 @@ class App(ctk.CTk):
         self.miniatura = ctk.BooleanVar(value=c.get("miniatura", False))
         self.abrir = ctk.BooleanVar(value=c.get("abrir", True))
         self.ocupado = self.cancelar = False
+        self.fila = []
         self.tray, self.oculto, self._avisou = None, False, False
         self.thumb = self.banner = None
         self.modo_var = ctk.StringVar(value=MODOS[0])
@@ -361,7 +362,19 @@ class App(ctk.CTk):
         menu(a, self.nav, NAVEGADORES, width=110).pack(side="left")
         botao(a, "ou cookies.txt…", self._cookies, height=28).pack(side="left", padx=8)
 
-        p = painel(R); p.pack(fill="both", expand=True)
+        # fila de downloads (so aparece quando tem itens)
+        self.p_fila = painel(R)
+        fh = ctk.CTkFrame(self.p_fila, fg_color="transparent"); fh.pack(fill="x", padx=10, pady=(8, 0))
+        rot(fh, "Fila").pack(side="left")
+        self.lbl_fila = ctk.CTkLabel(fh, text="(0)", font=FN, text_color=MUTED)
+        self.lbl_fila.pack(side="left", padx=(6, 0))
+        botao(fh, "Limpar fila", self._limpar_fila, width=88, height=24).pack(side="right")
+        self.txt_fila = ctk.CTkTextbox(self.p_fila, height=64, fg_color="#000000", border_width=1, border_color=LINHA,
+                                       corner_radius=0, font=("Consolas", 11), text_color="#d0d0d0", state="disabled")
+        self.txt_fila.pack(fill="x", padx=10, pady=(4, 8))
+
+        self.p_status = painel(R); self.p_status.pack(fill="both", expand=True)
+        p = self.p_status
         self.barra = ctk.CTkProgressBar(p, progress_color="#4aa3ff", fg_color="#000000", border_width=1,
                                         border_color=LINHA, corner_radius=0, height=14)
         self.barra.set(0); self.barra.pack(fill="x", padx=10, pady=(10, 4))
@@ -688,8 +701,55 @@ class App(ctk.CTk):
             return f"bv{h}", "ba/b", "mkv", comb, f"bv*{h}/{comb}"
         return f"bv[ext=webm]{h}/bv{h}", "ba[ext=webm]/ba/b", "webm", comb, f"bv*{h}/{comb}"
 
+    def _tem_video_na_url(self, u):
+        v = u.lower()
+        return ("v=" in v) or ("youtu.be/" in v) or ("/watch" in v) or ("/shorts/" in v)
+
+    def _detectar_playlist(self, u):
+        """Devolve o total de itens se o link for playlist com mais de 1; 0 se for video unico."""
+        try:
+            o = self._base()
+            o.update({"noplaylist": False, "extract_flat": "in_playlist", "skip_download": True})
+            with yt_dlp.YoutubeDL(o) as y:
+                info = y.extract_info(u, download=False)
+            if info and info.get("_type") == "playlist":
+                n = len(info.get("entries") or [])
+                if n > 1:
+                    return n
+        except Exception:
+            pass
+        return 0
+
+    def _perguntar_playlist(self, u, n):
+        """Pergunta (com a janela na frente) se baixa so este video ou a playlist inteira.
+        True = playlist inteira, False = so este video, None = cancelar."""
+        resp, ev = {}, threading.Event()
+        def ask():
+            try:
+                self.deiconify(); self.lift(); self.focus_force(); self.oculto = False
+                if self._tem_video_na_url(u):
+                    r = messagebox.askyesnocancel(
+                        "Baixatron — Playlist",
+                        f"Esse link tem uma playlist com {n} vídeos.\n\n"
+                        "Sim = baixar a playlist inteira\nNão = baixar só este vídeo",
+                        parent=self)
+                else:
+                    r = messagebox.askyesno(
+                        "Baixatron — Playlist",
+                        f"Esse link é uma playlist com {n} vídeos.\n\nBaixar a playlist inteira?",
+                        parent=self)
+                    if r is False:
+                        r = None
+                resp["v"] = r
+            except Exception:
+                resp["v"] = None
+            finally:
+                ev.set()
+        self.after(0, ask)
+        ev.wait(600)
+        return resp.get("v")
+
     def _iniciar(self):
-        if self.ocupado: return
         u = limpar_url(self.e_url.get().strip())
         if not u:
             self._log("Cole o link primeiro."); return
@@ -700,12 +760,41 @@ class App(ctk.CTk):
             self._log(str(e)); return
         if ini is not None and fim is not None and fim <= ini:
             self._log("O fim do trecho precisa ser depois do início."); return
+        if self.ocupado:
+            self.fila.append((u, ini, fim))
+            self.e_url.delete(0, "end")
+            self._atualizar_fila()
+            self._log(f"Na fila ({len(self.fila)}): {u}")
+            return
         os.makedirs(self.pasta.get(), exist_ok=True)
         self._salvar_cfg()
+        self.e_url.delete(0, "end")
+        self._iniciar_agora(u, ini, fim)
+
+    def _iniciar_agora(self, u, ini, fim):
+        os.makedirs(self.pasta.get(), exist_ok=True)
         self.ocupado, self.cancelar = True, False
-        self.btn.configure(state="disabled", text="Baixando…")
+        self.btn.configure(state="normal", text="Adicionar à fila")
         self.b_cancel.configure(state="normal")
         threading.Thread(target=self._baixar, args=(u, ini, fim), daemon=True).start()
+
+    def _atualizar_fila(self):
+        def f():
+            if self.fila:
+                linhas = "\n".join(f"{i + 1}. {u}" for i, (u, _, _) in enumerate(self.fila))
+                self.txt_fila.configure(state="normal"); self.txt_fila.delete("1.0", "end")
+                self.txt_fila.insert("end", linhas); self.txt_fila.configure(state="disabled")
+                self.lbl_fila.configure(text=f"({len(self.fila)})")
+                if not self.p_fila.winfo_manager():
+                    self.p_fila.pack(fill="x", pady=(0, 8), before=self.p_status)
+            else:
+                self.p_fila.pack_forget()
+        self.after(0, f)
+
+    def _limpar_fila(self):
+        self.fila.clear()
+        self._atualizar_fila()
+        self._log("Fila limpa.")
 
     def _baixar_url(self, link, destino):
         """Baixa um arquivo direto. Grava em .part e só renomeia no fim (cancelar não deixa lixo)."""
@@ -825,8 +914,19 @@ class App(ctk.CTk):
             self._status(f"Processando {tipo}…", 100)
 
     def _baixar(self, u, ini, fim):
+        playlist = False
         try:
             u = self._resolver(u)
+            self._status("Verificando o link…", 0)
+            qtd = self._detectar_playlist(u)
+            if qtd > 1:
+                r = self._perguntar_playlist(u, qtd)
+                if r is None:
+                    self._status("Cancelado.", 0)
+                    self._log("Playlist pulada.")
+                    return
+                playlist = bool(r)
+                self._log(("Playlist inteira" if playlist else "Só este vídeo") + f" ({qtd} vídeos na playlist).")
             vf, af, cont, comb, vso = self._formatos()
             ok, m = self.ff_ok, self.modo
             tarefas = []
@@ -851,7 +951,12 @@ class App(ctk.CTk):
                 self._log("⚠ Sem ffmpeg não dá para cortar trecho; baixando completo.")
             for n, (suf, ex) in enumerate(tarefas):
                 o = self._base(); o.update(ex)
-                o["outtmpl"] = os.path.join(self.pasta.get(), f"%(title,id).100B{suf}.%(ext)s")
+                if playlist:
+                    o["noplaylist"] = False
+                    molde = f"%(playlist_index)03d - %(title,id).100B{suf}.%(ext)s"
+                else:
+                    molde = f"%(title,id).100B{suf}.%(ext)s"
+                o["outtmpl"] = os.path.join(self.pasta.get(), molde)
                 o["progress_hooks"] = [self._hook]
                 if cortar and ok:
                     o["download_ranges"] = yt_dlp.utils.download_range_func(None, [(ini or 0, fim if fim is not None else float("inf"))])
@@ -877,9 +982,17 @@ class App(ctk.CTk):
             else:
                 self._status("Erro.", 0); self._erro(e)
         finally:
-            self.ocupado = False
-            self.after(0, lambda: (self.btn.configure(state="normal", text="Baixar"),
-                                   self.b_cancel.configure(state="disabled")))
+            def encerrar():
+                self.ocupado = False
+                self.b_cancel.configure(state="disabled")
+                if self.fila:
+                    u2, ini2, fim2 = self.fila.pop(0)
+                    self._atualizar_fila()
+                    self._log(f"Próximo da fila: {u2}")
+                    self._iniciar_agora(u2, ini2, fim2)
+                else:
+                    self.btn.configure(state="normal", text="Baixar")
+            self.after(0, encerrar)
 
 
 def auto_teste():

@@ -29,6 +29,8 @@ de versão, com um arquivo para cada sistema.
 - Login por **cookies do navegador** (Firefox, Chrome, Edge, Brave, Opera) ou `cookies.txt`
 - **Perfil TLS de navegador** (`curl_cffi`) — necessário em sites que bloqueiam scripts (Reddit, Instagram, X)
 - Planos B automáticos: TikTok (`tikwm`) e X/Twitter (`fxtwitter`) quando o yt-dlp falha
+- **Fila de downloads**: com um download rodando, cole outro link e clique em **Baixar** (o botão vira "Adicionar à fila")
+- **Playlist**: se o link tiver playlist, o app pergunta se quer a **playlist inteira** ou **só este vídeo**
 - Salvar miniatura, abrir a pasta ao terminar, cancelar download
 - Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
 - Música de fundo opcional (Windows)
