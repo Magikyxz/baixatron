@@ -30,7 +30,6 @@ de versão, com um arquivo para cada sistema.
 - **Perfil TLS de navegador** (`curl_cffi`) — necessário em sites que bloqueiam scripts (Reddit, Instagram, X)
 - Planos B automáticos: TikTok (`tikwm`) e X/Twitter (`fxtwitter`) quando o yt-dlp falha
 - Salvar miniatura, abrir a pasta ao terminar, cancelar download
-- **Copiar link**: ao copiar um link, aparece um pop-up com o botão **Baixar** (Windows)
 - Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
 - Música de fundo opcional (Windows)
 
@@ -92,6 +91,7 @@ O que funciona:
 - Salva em `Movies/Baixatron` / `Music/Baixatron` — aparece na galeria
 - **Recebe link compartilhado**: em qualquer app, Compartilhar → Baixatron
 - **Abra o app depois de copiar um link**: ele preenche o campo sozinho
+- **Bolha flutuante** (botão "Bolha" no app): depois de copiar, toque na bolinha e ele baixa o link
 - **Atalho "Baixar link copiado"** (segurar o ícone) e **tile "Baixatron"** nas Configurações Rápidas
 - **Atualiza o yt-dlp sozinho** ao abrir (o motor embutido envelhece) e tem botão **Copiar log**
 - **TikTok**: usa o yt-dlp atualizado e, se preciso, um plano B sem marca d'água

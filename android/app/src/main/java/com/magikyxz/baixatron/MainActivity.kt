@@ -1,14 +1,17 @@
 package com.magikyxz.baixatron
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import android.text.method.ScrollingMovementMethod
 import android.view.View
 import android.widget.ArrayAdapter
@@ -40,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pb: ProgressBar
     private lateinit var tvStatus: TextView
     private lateinit var tvLog: TextView
+    private lateinit var btnBolha: Button
 
     private var motorPronto = false
     private var motorAtualizado = false
@@ -78,12 +82,16 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnColar).setOnClickListener { colar() }
         findViewById<Button>(R.id.btnAtualizar).setOnClickListener { atualizarMotor(manual = true) }
         findViewById<Button>(R.id.btnCopiarLog).setOnClickListener { copiarLog() }
+        btnBolha = findViewById(R.id.btnBolha)
+        btnBolha.setOnClickListener { alternarBolha() }
         btnBaixar.setOnClickListener { baixar() }
         btnBaixar.isEnabled = false
         tvStatus.text = "Preparando o motor (só na primeira vez)…"
 
         iniciarMotor()
         tratarIntent(intent)
+        atualizarTextoBolha()
+        if (bolhaAtivaPref() && Settings.canDrawOverlays(this)) iniciarBolha()
     }
 
     // ---------------- entrada ----------------
@@ -174,6 +182,56 @@ class MainActivity : AppCompatActivity() {
         if (autoBaixarDepois && motorPronto && !rodando) {
             autoBaixarDepois = false
             baixar()
+        }
+    }
+
+    // ---------------- bolha flutuante ----------------
+
+    private fun bolhaAtivaPref(): Boolean =
+        getSharedPreferences("baixatron", Context.MODE_PRIVATE).getBoolean("bolha", false)
+
+    private fun atualizarTextoBolha() {
+        if (!::btnBolha.isInitialized) return
+        val ligada = bolhaAtivaPref() && Settings.canDrawOverlays(this)
+        btnBolha.text = if (ligada) "Bolha: on" else "Bolha: off"
+    }
+
+    override fun onResume() {
+        super.onResume()
+        atualizarTextoBolha()
+    }
+
+    private fun iniciarBolha() {
+        val i = Intent(this, BaixatronBubbleService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(i) else startService(i)
+    }
+
+    private fun alternarBolha() {
+        if (!bolhaAtivaPref()) {
+            if (!Settings.canDrawOverlays(this)) {
+                Toast.makeText(this, "Permita “Sobre outros apps” para o Baixatron", Toast.LENGTH_LONG).show()
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+                return
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+            }
+            getSharedPreferences("baixatron", Context.MODE_PRIVATE).edit().putBoolean("bolha", true).apply()
+            iniciarBolha()
+            atualizarTextoBolha()
+            status("Bolha ligada: toque nela depois de copiar um link.")
+        } else {
+            getSharedPreferences("baixatron", Context.MODE_PRIVATE).edit().putBoolean("bolha", false).apply()
+            stopService(Intent(this, BaixatronBubbleService::class.java))
+            atualizarTextoBolha()
+            status("Bolha desligada.")
         }
     }
 
