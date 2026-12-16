@@ -96,7 +96,7 @@ O que funciona:
 - **Fila de downloads**: com um download rodando, cole outro link e toque em **Baixar** de novo — ele entra na fila e começa sozinho; a fila aparece no app com **Limpar fila**
 - **Playlist**: se o link tiver playlist, o app pergunta se quer **só este vídeo** ou a **playlist inteira**
 - **Vídeo repetido**: se o vídeo já foi baixado antes, o app identifica e pergunta **"Baixar novamente?"**
-- **Bolha flutuante** (botão "Bolha" no app): depois de copiar, toque na bolinha e ele baixa o link
+- **Bolha flutuante** (botão "Bolha" no app): depois de copiar, toque na bolinha e ele baixa o link. **Arraste** a bolinha para onde quiser — a posição fica salva
 - **Atalho "Baixar link copiado"** (segurar o ícone) e **tile "Baixatron"** nas Configurações Rápidas
 - **Atualiza o yt-dlp sozinho** ao abrir (o motor embutido envelhece) e tem botão **Copiar log**
 - **TikTok**: usa o yt-dlp atualizado e, se preciso, um plano B sem marca d'água
