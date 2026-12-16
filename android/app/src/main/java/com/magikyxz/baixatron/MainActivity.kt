@@ -470,28 +470,29 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Verifica se o link e uma playlist com mais de 1 item; devolve o total (0 = video unico). */
-    private fun detectarPlaylist(url: String): Int {
+    /** Info do link (playlist ou video) sem baixar; null se nao deu para obter. */
+    private fun detectarInfo(url: String, forcarVideo: Boolean = false): JSONObject? {
         return try {
             val req = YoutubeDLRequest(url)
             req.addOption("--flat-playlist")
             req.addOption("--dump-single-json")
             req.addOption("--no-warnings")
             req.addOption("--skip-download")
+            if (forcarVideo) req.addOption("--no-playlist")
             val id = "bt-" + System.nanoTime()
             processoAtual = id
             val resp = YoutubeDL.getInstance().execute(req, id) { _, _, _ -> }
             val out = resp.out.trim()
             val i = out.indexOf('{')
-            if (i < 0) return 0
-            val j = JSONObject(out.substring(i))
-            if (j.optString("_type") == "playlist") {
-                val n = j.optJSONArray("entries")?.length() ?: j.optInt("playlist_count", 0)
-                if (n > 1) n else 0
-            } else 0
+            if (i < 0) null else JSONObject(out.substring(i))
         } catch (e: Throwable) {
-            0
+            null
         }
+    }
+
+    private fun itensDaPlaylist(j: JSONObject?): Int {
+        if (j == null || j.optString("_type") != "playlist") return 0
+        return j.optJSONArray("entries")?.length() ?: j.optInt("playlist_count", 0)
     }
 
     /** Antes de baixar: se for playlist, pergunta se e so aquele video ou a playlist inteira. */
@@ -505,17 +506,69 @@ class MainActivity : AppCompatActivity() {
         tvLog.text = ""
         status("Verificando o link…")
         Thread {
-            val n = detectarPlaylist(url)
+            val info = detectarInfo(url)
+            val n = itensDaPlaylist(info)
             runOnUiThread {
                 if (cancelarSolicitado) {
                     ignorarAtual()
                 } else if (n > 1) {
                     perguntarPlaylist(url, n)
                 } else {
-                    iniciarDownload(url, playlistInteira = false)
+                    conferirRepetido(url, info)
                 }
             }
         }.start()
+    }
+
+    /** Se o video ja foi baixado alguma vez, pergunta se quer baixar de novo; senao comeca. */
+    private fun conferirRepetido(url: String, info: JSONObject?) {
+        val vid = info?.optString("id").orEmpty()
+        val tit = info?.optString("title").orEmpty()
+        if (vid.isNotBlank() && jaBaixado(vid)) {
+            val dlg = AlertDialog.Builder(this, R.style.Theme_Baixatron_Dialog)
+                .setTitle("Vídeo já baixado")
+                .setMessage("Este vídeo já foi baixado antes:\n\n${tit.ifBlank { vid }}\n\nBaixar novamente?")
+                .setPositiveButton("Baixar novamente") { _, _ ->
+                    iniciarDownload(url, playlistInteira = false, repetido = true, idVideo = vid, titulo = tit)
+                }
+                .setNegativeButton("Cancelar") { _, _ -> ignorarAtual() }
+                .create()
+            dlg.setOnShowListener {
+                val escuro = android.graphics.Color.parseColor("#1A1A1A")
+                intArrayOf(
+                    android.content.DialogInterface.BUTTON_POSITIVE,
+                    android.content.DialogInterface.BUTTON_NEGATIVE
+                ).forEach { dlg.getButton(it)?.setTextColor(escuro) }
+            }
+            dlg.setOnCancelListener { ignorarAtual() }
+            dlg.show()
+        } else {
+            iniciarDownload(url, playlistInteira = false, idVideo = vid, titulo = tit)
+        }
+    }
+
+    /** "So este video" numa playlist: busca o info do video unico para identificar/checar repetido. */
+    private fun soEsteVideo(url: String) {
+        status("Verificando o vídeo…")
+        Thread {
+            val info = detectarInfo(url, forcarVideo = true)
+            runOnUiThread {
+                if (cancelarSolicitado) ignorarAtual() else conferirRepetido(url, info)
+            }
+        }.start()
+    }
+
+    private fun jaBaixado(id: String): Boolean =
+        getSharedPreferences("baixatron", Context.MODE_PRIVATE)
+            .getStringSet("baixados", emptySet())?.contains(id) == true
+
+    private fun marcarBaixado(id: String) {
+        if (id.isBlank()) return
+        val prefs = getSharedPreferences("baixatron", Context.MODE_PRIVATE)
+        val s = (prefs.getStringSet("baixados", emptySet()) ?: emptySet()).toMutableSet()
+        s.add(id)
+        while (s.size > 1000) s.remove(s.first())
+        prefs.edit().putStringSet("baixados", s).apply()
     }
 
     private fun perguntarPlaylist(url: String, n: Int) {
@@ -533,7 +586,7 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancelar") { _, _ -> ignorarAtual() }
         if (temVideo) {
-            b.setNeutralButton("Só este vídeo") { _, _ -> iniciarDownload(url, playlistInteira = false) }
+            b.setNeutralButton("Só este vídeo") { _, _ -> soEsteVideo(url) }
         }
         val dlg = b.create()
         dlg.setOnShowListener {
@@ -570,7 +623,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun iniciarDownload(url: String, playlistInteira: Boolean) {
+    private fun iniciarDownload(url: String, playlistInteira: Boolean, repetido: Boolean = false,
+                                idVideo: String = "", titulo: String = "") {
         btnCancelar.isEnabled = true
         btnBaixar.text = "Adicionar à fila"
         pb.progress = 0
@@ -579,7 +633,7 @@ class MainActivity : AppCompatActivity() {
             var novos: List<File> = emptyList()
             var erro: Throwable? = null
             try {
-                novos = baixarComYtdlp(url, playlistInteira)
+                novos = baixarComYtdlp(url, playlistInteira, repetido)
             } catch (e: Throwable) {
                 erro = e
                 log("✖ ${e.message}")
@@ -590,7 +644,7 @@ class MainActivity : AppCompatActivity() {
                     val ok = atualizarAgora()
                     if (ok && versaoYtdlp() != antesVersao) {
                         try {
-                            novos = baixarComYtdlp(url, playlistInteira)
+                            novos = baixarComYtdlp(url, playlistInteira, repetido)
                             erro = null
                         } catch (e2: Throwable) {
                             erro = e2
@@ -614,6 +668,7 @@ class MainActivity : AppCompatActivity() {
                 if (cancelarSolicitado) {
                     runOnUiThread { status("Cancelado.") }
                 } else if (novos.isNotEmpty()) {
+                    if (idVideo.isNotBlank()) marcarBaixado(idVideo)
                     val uris = novos.mapNotNull { publicarNaGaleria(it) }
                     runOnUiThread {
                         status("Concluído ✔  (${novos.size} arquivo)")
@@ -661,10 +716,12 @@ class MainActivity : AppCompatActivity() {
         status("Cancelando…")
     }
 
-    private fun executarYtdlp(req: YoutubeDLRequest, modelo: String, playlistInteira: Boolean = false) {
+    private fun executarYtdlp(req: YoutubeDLRequest, modelo: String, playlistInteira: Boolean = false,
+                              repetido: Boolean = false) {
         req.addOption("-o", File(pasta, modelo).absolutePath)
         req.addOption("--no-mtime")
         req.addOption(if (playlistInteira) "--yes-playlist" else "--no-playlist")
+        if (repetido) req.addOption("--force-overwrites")
         val id = "bt-" + System.nanoTime()
         processoAtual = id
         YoutubeDL.getInstance().execute(req, id) { progresso, _, linha ->
@@ -679,25 +736,28 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun baixarComYtdlp(url: String, playlistInteira: Boolean = false): List<File> {
+    private fun baixarComYtdlp(url: String, playlistInteira: Boolean = false, repetido: Boolean = false): List<File> {
         val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        val inicio = System.currentTimeMillis()
         val modelo = if (playlistInteira) "%(playlist_index)03d - %(title).80B" else "%(title).80B"
         if (rbSeparados.isChecked) {
             val altura = alturaAtual()
             val rv = YoutubeDLRequest(url)
             rv.addOption("-f", "bv*$altura/b$altura/b")
-            executarYtdlp(rv, "$modelo [video].%(ext)s", playlistInteira)
+            executarYtdlp(rv, "$modelo [video].%(ext)s", playlistInteira, repetido)
             val ra = YoutubeDLRequest(url)
             ra.addOption("--extract-audio")
             ra.addOption("--audio-format", "mp3")
             ra.addOption("--audio-quality", "0")
-            executarYtdlp(ra, "$modelo [audio].%(ext)s", playlistInteira)
+            executarYtdlp(ra, "$modelo [audio].%(ext)s", playlistInteira, repetido)
         } else {
             val req = YoutubeDLRequest(url)
             opcoesDeFormato(req)
-            executarYtdlp(req, "$modelo.%(ext)s", playlistInteira)
+            executarYtdlp(req, "$modelo.%(ext)s", playlistInteira, repetido)
         }
-        return pasta.listFiles()?.filter { it.isFile && it.name !in antes } ?: emptyList()
+        return pasta.listFiles()?.filter {
+            it.isFile && (it.name !in antes || (repetido && it.lastModified() >= inicio - 2000))
+        } ?: emptyList()
     }
 
     // ---------------- plano B: TikTok ----------------

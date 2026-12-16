@@ -31,6 +31,7 @@ de versão, com um arquivo para cada sistema.
 - Planos B automáticos: TikTok (`tikwm`) e X/Twitter (`fxtwitter`) quando o yt-dlp falha
 - **Fila de downloads**: com um download rodando, cole outro link e clique em **Baixar** (o botão vira "Adicionar à fila")
 - **Playlist**: se o link tiver playlist, o app pergunta se quer a **playlist inteira** ou **só este vídeo**
+- **Vídeo repetido**: se você tentar baixar um vídeo que já baixou antes, o app identifica (pelo ID) e pergunta **"Baixar novamente?"**
 - Salvar miniatura, abrir a pasta ao terminar, cancelar download
 - Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
 - Música de fundo opcional (Windows)
@@ -94,6 +95,7 @@ O que funciona:
 - **Abra o app depois de copiar um link**: ele preenche o campo sozinho
 - **Fila de downloads**: com um download rodando, cole outro link e toque em **Baixar** de novo — ele entra na fila e começa sozinho; a fila aparece no app com **Limpar fila**
 - **Playlist**: se o link tiver playlist, o app pergunta se quer **só este vídeo** ou a **playlist inteira**
+- **Vídeo repetido**: se o vídeo já foi baixado antes, o app identifica e pergunta **"Baixar novamente?"**
 - **Bolha flutuante** (botão "Bolha" no app): depois de copiar, toque na bolinha e ele baixa o link
 - **Atalho "Baixar link copiado"** (segurar o ícone) e **tile "Baixatron"** nas Configurações Rápidas
 - **Atualiza o yt-dlp sozinho** ao abrir (o motor embutido envelhece) e tem botão **Copiar log**

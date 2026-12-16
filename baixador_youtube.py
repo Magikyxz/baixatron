@@ -25,6 +25,7 @@ LARANJA, LARANJA_H, TEXT, MUTED = "#f28c28", "#d97a1c", "#ffffff", "#9a9a9a"
 
 HOME = os.path.expanduser("~")
 CONFIG = os.path.join(HOME, ".baixador_youtube.json")
+HIST = os.path.join(HOME, ".baixador_youtube_baixados.json")
 MODOS = ["Vídeo + Áudio", "Só vídeo", "Só áudio", "Separados"]
 QUALIDADES = {"Melhor": None, "4K (2160p)": 2160, "1440p": 1440, "1080p": 1080,
               "720p": 720, "480p": 480, "360p": 360}
@@ -705,20 +706,65 @@ class App(ctk.CTk):
         v = u.lower()
         return ("v=" in v) or ("youtu.be/" in v) or ("/watch" in v) or ("/shorts/" in v)
 
-    def _detectar_playlist(self, u):
-        """Devolve o total de itens se o link for playlist com mais de 1; 0 se for video unico."""
+    def _info_link(self, u):
+        """Info do link sem baixar (para saber se e playlist ou video unico)."""
         try:
             o = self._base()
             o.update({"noplaylist": False, "extract_flat": "in_playlist", "skip_download": True})
             with yt_dlp.YoutubeDL(o) as y:
-                info = y.extract_info(u, download=False)
-            if info and info.get("_type") == "playlist":
-                n = len(info.get("entries") or [])
-                if n > 1:
-                    return n
+                return y.extract_info(u, download=False)
+        except Exception:
+            return None
+
+    def _info_video(self, u):
+        """Info do video unico (id/titulo) para identificar o video."""
+        try:
+            o = self._base()
+            o.update({"noplaylist": True, "skip_download": True})
+            with yt_dlp.YoutubeDL(o) as y:
+                return y.extract_info(u, download=False)
+        except Exception:
+            return None
+
+    def _ler_hist(self):
+        try:
+            with open(HIST, encoding="utf-8") as f:
+                d = json.load(f)
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    def _ja_baixado(self, vid):
+        return bool(vid) and vid in self._ler_hist()
+
+    def _marcar_baixado(self, vid, titulo, u):
+        if not vid:
+            return
+        try:
+            d = self._ler_hist()
+            d[vid] = {"titulo": titulo or "", "url": u}
+            with open(HIST, "w", encoding="utf-8") as f:
+                json.dump(d, f, ensure_ascii=False, indent=1)
         except Exception:
             pass
-        return 0
+
+    def _perguntar_repetido(self, titulo):
+        """Da thread de download: pergunta se quer baixar de novo um video ja baixado."""
+        resp, ev = {}, threading.Event()
+        def ask():
+            try:
+                self.deiconify(); self.lift(); self.focus_force(); self.oculto = False
+                resp["v"] = messagebox.askyesno(
+                    "Baixatron — Vídeo já baixado",
+                    f"Este vídeo já foi baixado antes:\n\n{titulo}\n\nBaixar novamente?",
+                    parent=self)
+            except Exception:
+                resp["v"] = False
+            finally:
+                ev.set()
+        self.after(0, ask)
+        ev.wait(600)
+        return bool(resp.get("v"))
 
     def _perguntar_playlist(self, u, n):
         """Pergunta (com a janela na frente) se baixa so este video ou a playlist inteira.
@@ -914,11 +960,15 @@ class App(ctk.CTk):
             self._status(f"Processando {tipo}…", 100)
 
     def _baixar(self, u, ini, fim):
-        playlist = False
+        playlist = repetido = False
+        vid = tit = ""
         try:
             u = self._resolver(u)
             self._status("Verificando o link…", 0)
-            qtd = self._detectar_playlist(u)
+            info = self._info_link(u)
+            qtd = 0
+            if info and info.get("_type") == "playlist":
+                qtd = len(info.get("entries") or [])
             if qtd > 1:
                 r = self._perguntar_playlist(u, qtd)
                 if r is None:
@@ -927,6 +977,17 @@ class App(ctk.CTk):
                     return
                 playlist = bool(r)
                 self._log(("Playlist inteira" if playlist else "Só este vídeo") + f" ({qtd} vídeos na playlist).")
+            if not playlist:
+                iv = info if (info and info.get("_type") != "playlist") else self._info_video(u)
+                vid = str((iv or {}).get("id") or "")
+                tit = str((iv or {}).get("title") or "")
+                if vid and self._ja_baixado(vid):
+                    if not self._perguntar_repetido(tit or vid):
+                        self._status("Cancelado.", 0)
+                        self._log("Esse vídeo já foi baixado antes; pulado.")
+                        return
+                    repetido = True
+                    self._log("Baixando de novo (pedido seu)…")
             vf, af, cont, comb, vso = self._formatos()
             ok, m = self.ff_ok, self.modo
             tarefas = []
@@ -956,6 +1017,8 @@ class App(ctk.CTk):
                     molde = f"%(playlist_index)03d - %(title,id).100B{suf}.%(ext)s"
                 else:
                     molde = f"%(title,id).100B{suf}.%(ext)s"
+                if repetido:
+                    o["overwrites"] = True
                 o["outtmpl"] = os.path.join(self.pasta.get(), molde)
                 o["progress_hooks"] = [self._hook]
                 if cortar and ok:
@@ -969,6 +1032,7 @@ class App(ctk.CTk):
                 self._log("Baixando" + (suf and " " + suf.strip()) + "…")
                 self._tentar(o, u, baixar=True)
                 self._log("✔ Concluído" + (suf and " " + suf.strip()))
+            self._marcar_baixado(vid, tit, u)
             self._status("Tudo pronto! ✔", 100)
             self._log("Salvo em: " + self.pasta.get())
             if self.abrir.get(): self.after(0, self._abrir_pasta)
