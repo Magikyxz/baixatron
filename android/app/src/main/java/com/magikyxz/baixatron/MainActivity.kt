@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var colarPendente = false
     private var bolhaPendente = false
     private var ultimoClip: String? = null
+    private val fila = mutableListOf<String>()
     private lateinit var pasta: File
 
     companion object {
@@ -106,6 +107,11 @@ class MainActivity : AppCompatActivity() {
         btnBolha.setOnClickListener { alternarBolha() }
         btnBaixar.setOnClickListener { baixar() }
         btnCancelar.setOnClickListener { cancelar() }
+        findViewById<Button>(R.id.btnLimparFila).setOnClickListener {
+            fila.clear()
+            atualizarFilaUI()
+            status("Fila limpa.")
+        }
         findViewById<Button>(R.id.btnSair).setOnClickListener { finish() }
         btnBaixar.isEnabled = false
         btnCancelar.isEnabled = false
@@ -425,21 +431,155 @@ class MainActivity : AppCompatActivity() {
             status("Cole um link primeiro.")
             return
         }
-        if (!motorPronto || rodando) return
+        if (!motorPronto) return
+        if (rodando) {
+            enfileirar(url)
+            return
+        }
+        etUrl.setText("")
+        prepararEIniciar(url)
+    }
 
+    /** Adiciona um link no fim da fila (enquanto outro download esta rodando). */
+    private fun enfileirar(url: String) {
+        if (fila.contains(url)) {
+            status("Esse link já está na fila.")
+            return
+        }
+        if (fila.size >= 50) {
+            status("A fila está cheia (50 links).")
+            return
+        }
+        fila.add(url)
+        atualizarFilaUI()
+        etUrl.setText("")
+        status("Na fila (${fila.size}). Cole outro link ou aguarde.")
+    }
+
+    /** Mostra/atualiza o painel da fila (so aparece quando tem itens). */
+    private fun atualizarFilaUI() {
+        val painel = findViewById<View>(R.id.painelFila)
+        val tv = findViewById<TextView>(R.id.tvFila)
+        val titulo = findViewById<TextView>(R.id.tvFilaTitulo)
+        if (fila.isEmpty()) {
+            painel.visibility = View.GONE
+        } else {
+            painel.visibility = View.VISIBLE
+            titulo.text = "Fila (${fila.size})"
+            tv.text = fila.withIndex().joinToString("\n") { (i, u) -> "${i + 1}. $u" }
+        }
+    }
+
+    /** Verifica se o link e uma playlist com mais de 1 item; devolve o total (0 = video unico). */
+    private fun detectarPlaylist(url: String): Int {
+        return try {
+            val req = YoutubeDLRequest(url)
+            req.addOption("--flat-playlist")
+            req.addOption("--dump-single-json")
+            req.addOption("--no-warnings")
+            req.addOption("--skip-download")
+            val id = "bt-" + System.nanoTime()
+            processoAtual = id
+            val resp = YoutubeDL.getInstance().execute(req, id) { _, _, _ -> }
+            val out = resp.out.trim()
+            val i = out.indexOf('{')
+            if (i < 0) return 0
+            val j = JSONObject(out.substring(i))
+            if (j.optString("_type") == "playlist") {
+                val n = j.optJSONArray("entries")?.length() ?: j.optInt("playlist_count", 0)
+                if (n > 1) n else 0
+            } else 0
+        } catch (e: Throwable) {
+            0
+        }
+    }
+
+    /** Antes de baixar: se for playlist, pergunta se e so aquele video ou a playlist inteira. */
+    private fun prepararEIniciar(url: String) {
         rodando = true
         cancelarSolicitado = false
         processoAtual = null
-        btnBaixar.isEnabled = false
         btnCancelar.isEnabled = true
+        btnBaixar.text = "Adicionar à fila"
         pb.progress = 0
         tvLog.text = ""
+        status("Verificando o link…")
+        Thread {
+            val n = detectarPlaylist(url)
+            runOnUiThread {
+                if (cancelarSolicitado) {
+                    ignorarAtual()
+                } else if (n > 1) {
+                    perguntarPlaylist(url, n)
+                } else {
+                    iniciarDownload(url, playlistInteira = false)
+                }
+            }
+        }.start()
+    }
 
+    private fun perguntarPlaylist(url: String, n: Int) {
+        val temVideo = temVideoNaUrl(url)
+        val b = AlertDialog.Builder(this, R.style.Theme_Baixatron_Dialog)
+            .setTitle("Playlist detectada")
+            .setMessage(
+                if (temVideo)
+                    "Esse link tem uma playlist com $n vídeos.\n\nBaixar só este vídeo ou a playlist inteira?"
+                else
+                    "Esse link é uma playlist com $n vídeos.\n\nBaixar a playlist inteira?"
+            )
+            .setPositiveButton(if (temVideo) "Playlist inteira" else "Baixar playlist") { _, _ ->
+                iniciarDownload(url, playlistInteira = true)
+            }
+            .setNegativeButton("Cancelar") { _, _ -> ignorarAtual() }
+        if (temVideo) {
+            b.setNeutralButton("Só este vídeo") { _, _ -> iniciarDownload(url, playlistInteira = false) }
+        }
+        val dlg = b.create()
+        dlg.setOnShowListener {
+            val escuro = android.graphics.Color.parseColor("#1A1A1A")
+            intArrayOf(
+                android.content.DialogInterface.BUTTON_POSITIVE,
+                android.content.DialogInterface.BUTTON_NEUTRAL,
+                android.content.DialogInterface.BUTTON_NEGATIVE
+            ).forEach { dlg.getButton(it)?.setTextColor(escuro) }
+        }
+        dlg.setOnCancelListener { ignorarAtual() }
+        dlg.show()
+    }
+
+    /** O link aponta para um video dentro da playlist (ex.: watch?v=...&list=...)? */
+    private fun temVideoNaUrl(url: String): Boolean {
+        val u = url.lowercase()
+        return u.contains("v=") || u.contains("youtu.be/") || u.contains("/watch") || u.contains("/shorts/")
+    }
+
+    /** Usuario cancelou a escolha: passa para o proximo da fila. */
+    private fun ignorarAtual() {
+        rodando = false
+        cancelarSolicitado = false
+        processoAtual = null
+        btnCancelar.isEnabled = false
+        status("Cancelado.")
+        if (fila.isNotEmpty()) {
+            val prox = fila.removeAt(0)
+            atualizarFilaUI()
+            prepararEIniciar(prox)
+        } else {
+            btnBaixar.text = "Baixar"
+        }
+    }
+
+    private fun iniciarDownload(url: String, playlistInteira: Boolean) {
+        btnCancelar.isEnabled = true
+        btnBaixar.text = "Adicionar à fila"
+        pb.progress = 0
+        tvLog.text = ""
         Thread {
             var novos: List<File> = emptyList()
             var erro: Throwable? = null
             try {
-                novos = baixarComYtdlp(url)
+                novos = baixarComYtdlp(url, playlistInteira)
             } catch (e: Throwable) {
                 erro = e
                 log("✖ ${e.message}")
@@ -450,7 +590,7 @@ class MainActivity : AppCompatActivity() {
                     val ok = atualizarAgora()
                     if (ok && versaoYtdlp() != antesVersao) {
                         try {
-                            novos = baixarComYtdlp(url)
+                            novos = baixarComYtdlp(url, playlistInteira)
                             erro = null
                         } catch (e2: Throwable) {
                             erro = e2
@@ -478,7 +618,7 @@ class MainActivity : AppCompatActivity() {
                     runOnUiThread {
                         status("Concluído ✔  (${novos.size} arquivo)")
                         novos.forEach { log("✔ ${it.name}") }
-                        if (uris.isNotEmpty()) oferecerAbrir(uris.last())
+                        if (uris.isNotEmpty() && fila.isEmpty()) oferecerAbrir(uris.last())
                     }
                 } else {
                     val motivo = erro?.message
@@ -492,14 +632,24 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             } finally {
-                runOnUiThread {
-                    rodando = false
-                    btnBaixar.isEnabled = motorPronto
-                    btnCancelar.isEnabled = false
-                    processoAtual = null
-                }
+                runOnUiThread { finalizarDownload() }
             }
         }.start()
+    }
+
+    /** Terminou um item: pega o proximo da fila, se houver. */
+    private fun finalizarDownload() {
+        rodando = false
+        cancelarSolicitado = false
+        processoAtual = null
+        btnCancelar.isEnabled = false
+        if (fila.isNotEmpty()) {
+            val prox = fila.removeAt(0)
+            atualizarFilaUI()
+            prepararEIniciar(prox)
+        } else {
+            btnBaixar.text = "Baixar"
+        }
     }
 
     private fun cancelar() {
@@ -511,10 +661,10 @@ class MainActivity : AppCompatActivity() {
         status("Cancelando…")
     }
 
-    private fun executarYtdlp(req: YoutubeDLRequest, modelo: String) {
+    private fun executarYtdlp(req: YoutubeDLRequest, modelo: String, playlistInteira: Boolean = false) {
         req.addOption("-o", File(pasta, modelo).absolutePath)
         req.addOption("--no-mtime")
-        req.addOption("--no-playlist")
+        req.addOption(if (playlistInteira) "--yes-playlist" else "--no-playlist")
         val id = "bt-" + System.nanoTime()
         processoAtual = id
         YoutubeDL.getInstance().execute(req, id) { progresso, _, linha ->
@@ -529,22 +679,23 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun baixarComYtdlp(url: String): List<File> {
+    private fun baixarComYtdlp(url: String, playlistInteira: Boolean = false): List<File> {
         val antes = pasta.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        val modelo = if (playlistInteira) "%(playlist_index)03d - %(title).80B" else "%(title).80B"
         if (rbSeparados.isChecked) {
             val altura = alturaAtual()
             val rv = YoutubeDLRequest(url)
             rv.addOption("-f", "bv*$altura/b$altura/b")
-            executarYtdlp(rv, "%(title).80B [video].%(ext)s")
+            executarYtdlp(rv, "$modelo [video].%(ext)s", playlistInteira)
             val ra = YoutubeDLRequest(url)
             ra.addOption("--extract-audio")
             ra.addOption("--audio-format", "mp3")
             ra.addOption("--audio-quality", "0")
-            executarYtdlp(ra, "%(title).80B [audio].%(ext)s")
+            executarYtdlp(ra, "$modelo [audio].%(ext)s", playlistInteira)
         } else {
             val req = YoutubeDLRequest(url)
             opcoesDeFormato(req)
-            executarYtdlp(req, "%(title).80B.%(ext)s")
+            executarYtdlp(req, "$modelo.%(ext)s", playlistInteira)
         }
         return pasta.listFiles()?.filter { it.isFile && it.name !in antes } ?: emptyList()
     }

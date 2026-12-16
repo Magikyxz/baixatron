@@ -80,8 +80,6 @@ pyinstaller Baixatron.spec
 Também tem versão Android: um **APK único (97 MB)** com yt-dlp e ffmpeg embutidos —
 sem Termux, sem root, sem Python.
 
-![Baixatron no Android](android/screenshot.png)
-
 **Instalar:** baixe o `Baixatron-1.0.0.apk`, abra no celular e permita "instalar de fontes
 desconhecidas". O app aparece como **Baixatron**.
 
@@ -92,6 +90,8 @@ O que funciona:
 - Salva em `Movies/Baixatron` / `Music/Baixatron` — aparece na galeria
 - **Recebe link compartilhado**: em qualquer app, Compartilhar → Baixatron
 - **Abra o app depois de copiar um link**: ele preenche o campo sozinho
+- **Fila de downloads**: com um download rodando, cole outro link e toque em **Baixar** de novo — ele entra na fila e começa sozinho; a fila aparece no app com **Limpar fila**
+- **Playlist**: se o link tiver playlist, o app pergunta se quer **só este vídeo** ou a **playlist inteira**
 - **Bolha flutuante** (botão "Bolha" no app): depois de copiar, toque na bolinha e ele baixa o link
 - **Atalho "Baixar link copiado"** (segurar o ícone) e **tile "Baixatron"** nas Configurações Rápidas
 - **Atualiza o yt-dlp sozinho** ao abrir (o motor embutido envelhece) e tem botão **Copiar log**
@@ -99,7 +99,7 @@ O que funciona:
 - Progresso na tela e log do yt-dlp
 
 Limitações da versão Android: não usa cookies de navegador (Reddit e Instagram podem exigir
-login e falhar), sem MKV/WEBM e sem fila de downloads.
+login e falhar) e sem MKV/WEBM.
 
 **Compilar:**
 
@@ -158,9 +158,7 @@ O relatório sai em `%TEMP%\baixatron_teste.txt`.
 
 ## Ideias para o futuro
 
-- [ ] Fila de downloads / colar vários links
-- [ ] Assistir área de transferência e oferecer o download
-- [ ] Legendas e playlists
+- [ ] Legendas
 - [ ] `pyproject.toml` + testes automatizados das funções puras
 - [ ] Build automático no GitHub Actions a cada tag
 
