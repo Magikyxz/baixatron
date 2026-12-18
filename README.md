@@ -33,6 +33,7 @@ de versão, com um arquivo para cada sistema.
 - **Playlist**: se o link tiver playlist, o app pergunta se quer a **playlist inteira** ou **só este vídeo**
 - **Vídeo repetido**: se você tentar baixar um vídeo que já baixou antes, o app identifica (pelo ID) e pergunta **"Baixar novamente?"**
 - Salvar miniatura, abrir a pasta ao terminar, cancelar download
+- **Pasta de destino** em "Salvar em" (ou "Procurar"): a escolha fica salva sozinha, e o log mostra `Salvando em: …`
 - Ícone na **bandeja** e modo `--tray` (iniciar escondido com o Windows)
 - Música de fundo opcional (Windows)
 
