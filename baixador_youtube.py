@@ -3,7 +3,7 @@ Baixador — vídeo + áudio juntos ou separados (customtkinter + yt-dlp)
 Dependências: pip install -U yt-dlp customtkinter pillow imageio-ffmpeg
 Uso: python baixador_youtube.py   (ou use o criar_app.bat para gerar o .exe)
 """
-import ctypes, io, json, os, socket, re, shutil, subprocess, sys, threading, urllib.parse, urllib.request
+import ctypes, io, json, os, socket, re, shutil, subprocess, sys, tempfile, threading, urllib.parse, urllib.request
 
 if sys.stdout is None: sys.stdout = open(os.devnull, "w")
 if sys.stderr is None: sys.stderr = open(os.devnull, "w")
@@ -196,6 +196,19 @@ def limpa(m):
     return re.sub(r"\x1b\[[0-9;]*m", "", str(m)).replace("ERROR: ", "")
 
 
+def pasta_segura(p):
+    """Pasta de destino: nunca deixa cair no Temp (ex.: config de teste/antiga)."""
+    p = (p or "").strip() or os.path.join(HOME, "Downloads")
+    try:
+        abs_p = os.path.abspath(p)
+        tmp = os.path.abspath(tempfile.gettempdir())
+        if os.path.normcase(abs_p).startswith(os.path.normcase(tmp) + os.sep):
+            return os.path.join(HOME, "Downloads")
+    except Exception:
+        pass
+    return p
+
+
 def proteger_escala():
     """CustomTkinter 6.0.0 esconde a janela com alpha=0.15 enquanto recalcula o DPI e só
     restaura depois — se o recálculo falhar, ela fica presa em 15%. Aqui o valor é sempre
@@ -236,7 +249,7 @@ class App(ctk.CTk):
         self.minsize(780, 720)
         self.configure(fg_color=BG)
         c = self._ler_cfg()
-        self.pasta = ctk.StringVar(value=c.get("pasta", os.path.join(HOME, "Downloads")))
+        self.pasta = ctk.StringVar(value=pasta_segura(c.get("pasta")))
         self.qual = ctk.StringVar(value=c.get("qual", "Melhor"))
         self.fv = ctk.StringVar(value=c.get("fv", FMT_VIDEO[0]))
         self.fa = ctk.StringVar(value=c.get("fa", FMT_AUDIO[0]))
@@ -254,6 +267,8 @@ class App(ctk.CTk):
         self.ff_dir, self.ff_ok = achar_ffmpeg()
         self.imp = achar_impersonar()
         self._ui()
+        self._pasta_timer = None
+        self.pasta.trace_add("write", self._pasta_mudou)
         self._modo(c.get("modo", MODOS[0]))
         self.protocol("WM_DELETE_WINDOW", self._fechar)
         self._tray_iniciar()
@@ -343,7 +358,10 @@ class App(ctk.CTk):
         p = painel(L); p.pack(**pad)
         rot(p, "Salvar em").pack(fill="x", padx=10, pady=(8, 4))
         r = ctk.CTkFrame(p, fg_color="transparent"); r.pack(fill="x", padx=10, pady=(0, 10))
-        campo(r, textvariable=self.pasta).pack(side="left", fill="x", expand=True)
+        self.e_pasta = campo(r, textvariable=self.pasta)
+        self.e_pasta.pack(side="left", fill="x", expand=True)
+        self.e_pasta.bind("<FocusOut>", lambda _e: self._salvar_cfg())
+        self.e_pasta.bind("<Return>", lambda _e: self._salvar_cfg())
         botao(r, "Procurar", self._pasta, width=80, height=28).pack(side="left", padx=(8, 0))
 
         # --- direita ---
@@ -482,9 +500,28 @@ class App(ctk.CTk):
         for w, on in ((self.m_q, v), (self.m_v, v), (self.m_a, a)):
             w.configure(state="normal" if on else "disabled")
 
+    def _pasta_mudou(self, *args):
+        """O campo 'Salvar em' mudou: grava a config sozinho (sem precisar baixar antes)."""
+        try:
+            if self._pasta_timer:
+                self.after_cancel(self._pasta_timer)
+        except Exception:
+            pass
+        self._pasta_timer = self.after(700, self._salvar_cfg)
+
     def _pasta(self):
-        p = filedialog.askdirectory(initialdir=self.pasta.get())
-        if p: self.pasta.set(p)
+        p = None
+        try:
+            p = filedialog.askdirectory(initialdir=self.pasta.get())
+        except Exception:
+            try:
+                p = filedialog.askdirectory()
+            except Exception:
+                p = None
+        if p:
+            self.pasta.set(p)
+            self._salvar_cfg()
+            self._log("Pasta de destino: " + p)
 
     def _cookies(self):
         p = filedialog.askopenfilename(title="cookies.txt", filetypes=[("cookies.txt", "*.txt"), ("Todos", "*.*")])
@@ -820,6 +857,7 @@ class App(ctk.CTk):
     def _iniciar_agora(self, u, ini, fim):
         os.makedirs(self.pasta.get(), exist_ok=True)
         self.ocupado, self.cancelar = True, False
+        self._log("Salvando em: " + self.pasta.get())
         self.btn.configure(state="normal", text="Adicionar à fila")
         self.b_cancel.configure(state="normal")
         threading.Thread(target=self._baixar, args=(u, ini, fim), daemon=True).start()
